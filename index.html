@@ -1,371 +1,956 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<title>SMMR｜Meta 廣告成效</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>smmr｜Meta 廣告成效報告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <style>
-/* VOICE: 代理商給客戶看的週報儀表板，清楚、冷靜，跟 Common Base 報表同一套語言
-   IDEA: 一張廣告成效對帳單：上方是總帳，下面是逐日與逐層明細
-   PICTURE: 每日花費長條＋可切換指標線（ROAS／加購／購買），旁邊是曝光到購買的漏斗
-   COLOUR and TYPE: 沿用範例：深藍總帳區 #16213E、Meta 藍 #3E5BD8、橘色指標 #E2620F；Manrope＋Noto Sans TC
-   LAYOUT: 標題列、篩選列、深色總帳、次要指標條、趨勢＋漏斗、可排序明細表 */
-:root{color-scheme:light;--paper:#F4F6F9;--surface:#fff;--ink:#16213E;--muted:#667085;--line:#E3E7ED;--soft:#EEF1F6;--meta:#3E5BD8;--accent:#E2620F;--good:#10805B;--bad:#C2410C;--hero:#16213E;--hero-muted:#A9B3CC;--hero-line:rgba(255,255,255,.12);--hero-good:#6EE7B7}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#0D1322;--surface:#141B2E;--ink:#E6E9F2;--muted:#97A1B7;--line:#252F48;--soft:#1B2440;--meta:#7D94F6;--accent:#FF8E4F;--good:#4ADE9B;--bad:#FB8E5E;--hero:#1D2949}}
-:root[data-theme=dark]{color-scheme:dark;--paper:#0D1322;--surface:#141B2E;--ink:#E6E9F2;--muted:#97A1B7;--line:#252F48;--soft:#1B2440;--meta:#7D94F6;--accent:#FF8E4F;--good:#4ADE9B;--bad:#FB8E5E;--hero:#1D2949}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 Manrope,"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased;overflow-x:clip}
-button,input{font:inherit;color:inherit}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,2vw)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px}
-.muted{color:var(--muted)}
-header.top{background:var(--surface);border-bottom:1px solid var(--line)}
-header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
-.brand{display:flex;align-items:center;gap:12px}
-.mark{background:var(--ink);color:var(--surface);font-weight:800;letter-spacing:.06em;border-radius:10px;padding:8px 12px;font-size:15px}
-.brand h1{margin:0;font-size:15px;font-weight:700;border-left:1px solid var(--line);padding-left:12px;line-height:1.3}
-.brand h1 small{display:block;font-weight:500;color:var(--muted);font-size:12px}
-.upd{display:flex;align-items:center;gap:12px;font-size:12px;text-align:right}
-.upd b{display:block;font-size:14px}
-.btn{font-size:13px;font-weight:600;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;min-height:36px}
-.btn:hover{background:var(--soft)}.btn:disabled{opacity:.6;cursor:wait}
-.bar{position:sticky;top:0;z-index:20;background:var(--paper)}
-.bar .wrap{padding-top:12px}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--soft);overflow-x:auto;max-width:100%}
-.seg button{padding:6px 12px;border:0;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);background:none;white-space:nowrap;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line)}
-input[type=date]{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px}
-#custom{display:none;align-items:center;gap:6px;font-size:13px}#custom.on{display:flex}
-nav.levels{display:flex;gap:24px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:4px;scrollbar-width:none}
-nav.levels button{position:relative;padding:12px 2px 10px;border:0;background:none;font-weight:700;font-size:15px;color:var(--muted);white-space:nowrap;cursor:pointer;display:flex;gap:8px;align-items:baseline}
-nav.levels button span{font-size:12px;font-weight:600;background:var(--soft);padding:1px 7px;border-radius:99px}
-nav.levels button[aria-selected=true]{color:var(--ink)}
-nav.levels button[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--ink)}
-main{display:grid;gap:20px;padding-block:20px}
-button:focus-visible,input:focus-visible{outline:2px solid var(--meta);outline-offset:2px}
-#notice{display:none;border-radius:12px;padding:12px 16px;font-size:14px;background:var(--surface);border:1px solid var(--line)}
-#notice.on{display:block}#notice.err{border-color:var(--bad)}
-.hero{background:var(--hero);color:#fff;border-radius:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:hidden}
-.hero>div{padding:22px 24px}.hero>div+div{border-left:1px solid var(--hero-line)}
-.hero .l{color:var(--hero-muted);font-size:14px;font-weight:600}
-.hero .v{font-size:clamp(28px,3.4vw,40px);font-weight:800;margin-top:6px;letter-spacing:-.01em;white-space:nowrap}
-.hero .v.big{font-size:clamp(40px,5vw,60px);line-height:1;margin-top:4px}
-.hero p{color:var(--hero-muted);font-size:14px;margin:12px 0 8px}
-.track{height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}.track i{display:block;height:100%;background:var(--hero-good);border-radius:99px;transition:width .5s}
-.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-.strip>div{padding:16px 20px}.strip>div+div{border-left:1px solid var(--line)}
-.strip .l{font-size:12px;font-weight:600;color:var(--muted)}.strip .v{font-size:clamp(19px,2vw,24px);font-weight:800;margin-top:2px;white-space:nowrap}
-.charts{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
-.charts .card{padding:20px}
-.charts h2,.tbl h2{margin:0;font-size:16px;font-weight:700}
-.hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.fig{position:relative;height:300px;margin-top:12px}
-.fun{display:grid;gap:14px;margin-top:16px}
-.fun .st{display:flex;justify-content:space-between;font-size:13px;gap:8px}.fun .st b{font-size:15px}
-.fun .tr{height:10px;border-radius:99px;background:var(--soft);margin-top:5px;overflow:hidden}.fun .tr i{display:block;height:100%;background:var(--meta);border-radius:99px;transition:width .5s}
-.fun .rt{font-size:12px;color:var(--muted);margin-top:3px}
-.tbl{overflow:hidden}
-.tbl .hd{padding:16px 20px;border-bottom:1px solid var(--line)}
-.tools{display:flex;gap:8px;align-items:center}
-.search{background:var(--soft);border:1px solid transparent;border-radius:8px;padding:7px 12px;font-size:14px;width:240px;max-width:100%}
-.search:focus{outline:none;background:var(--surface);border-color:var(--line)}
-.scroll{overflow:auto;max-height:640px}
-table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
-th,td{padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right}
-thead th{position:sticky;top:0;z-index:2;background:var(--surface);font-size:12px;color:var(--muted)}
-th.d,td.d{text-align:left}
-td.d:first-child,th.d:first-child{position:sticky;left:0;z-index:1;background:var(--surface);max-width:300px;overflow:hidden;text-overflow:ellipsis}
-thead th.d:first-child{z-index:3}
-tbody tr:hover td{background:var(--soft)}
-tfoot td{position:sticky;bottom:0;background:var(--soft);font-weight:700}
-.sb{border:0;background:none;font-weight:700;cursor:pointer;padding:0;color:inherit}.sb s{text-decoration:none;font-size:10px;opacity:.35;margin-left:3px}
-th[aria-sort] .sb{color:var(--ink)}th[aria-sort] s{opacity:1}
-.empty{text-align:center!important;padding:40px!important;position:static!important;max-width:none!important}
-footer{font-size:12px;color:var(--muted);text-align:center;padding:8px 0 28px}
-@media(max-width:900px){.charts{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip>div:nth-child(4){border-left:0}.strip>div:nth-child(n+4){border-top:1px solid var(--line)}}
-@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.hero>div+div{border-left:0;border-top:1px solid var(--hero-line)}.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.strip>div{border-left:0!important;border-top:1px solid var(--line)}.strip>div:nth-child(-n+2){border-top:0}.strip>div:nth-child(even){border-left:1px solid var(--line)!important}.search{width:100%}.tbl .hd{flex-direction:column;align-items:stretch}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  :root {
+    --paper:#F4F6F9; --surface:#FFFFFF; --ink:#16213E; --muted:#667085; --line:#E3E7ED; --soft:#EEF1F6;
+    --meta:#3E5BD8; --google:#129C79; --other:#8A63D2; --roas:#E2620F; --target:#16213E;
+    --good:#10805B; --bad:#C2410C; --warn:#B7791F;
+    --hero:#16213E; --hero-ink:#FFFFFF; --hero-muted:#A9B3CC; --hero-line:rgba(255,255,255,.12);
+    --hero-good:#6EE7B7; --hero-bad:#FDBA74;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+      --paper:#0D1322; --surface:#141B2E; --ink:#E6E9F2; --muted:#97A1B7; --line:#252F48; --soft:#1B2440;
+      --meta:#7D94F6; --google:#3CCB9F; --other:#B79BFF; --roas:#FF8E4F; --target:#E6E9F2;
+      --good:#4ADE9B; --bad:#FB8E5E; --warn:#F6C35B; --hero:#1D2949; --hero-line:rgba(255,255,255,.10);
+      color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#0D1322; --surface:#141B2E; --ink:#E6E9F2; --muted:#97A1B7; --line:#252F48; --soft:#1B2440;
+      --meta:#7D94F6; --google:#3CCB9F; --other:#B79BFF; --roas:#FF8E4F; --target:#E6E9F2;
+      --good:#4ADE9B; --bad:#FB8E5E; --warn:#F6C35B;
+      --hero:#1D2949; --hero-line:rgba(255,255,255,.10);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body { overflow-x: clip; }
+  main.grid { grid-template-columns: minmax(0, 1fr); }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-family: Manrope, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    font-feature-settings: "tnum" 1; -webkit-font-smoothing: antialiased; font-size: 14px; line-height: 1.5;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .grid { display: grid; gap: 16px; }
+  h2 { font-size: 15px; font-weight: 800; margin: 0; }
+  .sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+
+  header { padding: 20px 0 8px; }
+  .brand { font-size: 18px; font-weight: 800; margin: 0; letter-spacing: -.01em; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--soft); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .seg button, .tab { flex: none; }
+  .seg button { padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+  .btn { font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+  .btn:hover { background: var(--soft); }
+  input[type="date"], .search { background: var(--surface); border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tab { position: relative; padding: 14px 2px 12px; font-weight: 700; font-size: 15px; color: var(--muted); white-space: nowrap; }
+  .tab .count { font-size: 12px; font-weight: 600; background: var(--soft); padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+  .tab[aria-selected="true"] { color: var(--ink); }
+  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--ink); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--meta); outline-offset: 2px; }
+
+  .hero { background: var(--hero); color: var(--hero-ink); border-radius: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hero > div { padding: 22px 24px; }
+  .hero > div + div { border-left: 1px solid var(--hero-line); }
+  .hero .label { color: var(--hero-muted); font-size: 13px; font-weight: 600; }
+  .hero .big { font-size: clamp(28px, 3.4vw, 40px); white-space: nowrap; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin-top: 4px; }
+  .hero .delta.up { color: var(--hero-good); } .hero .delta.down { color: var(--hero-bad); }
+  .track { position: relative; height: 6px; border-radius: 999px; background: rgba(255,255,255,.1); margin-top: 12px; }
+  .fill { height: 100%; border-radius: 999px; background: var(--hero-good); transition: width .5s; }
+  .fill.under { background: var(--hero-bad); }
+  .mark { position: absolute; top: -4px; width: 2px; height: 14px; background: #fff; opacity: .8; }
+  .mark.be { opacity: .45; }
+  .legend-line { font-size: 12px; color: var(--hero-muted); margin-top: 8px; }
+
+  .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .strip > div { padding: 16px 18px; }
+  .strip > div + div { border-left: 1px solid var(--line); }
+  .k-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .k-val { font-size: clamp(18px, 1.8vw, 22px); white-space: nowrap; font-weight: 800; letter-spacing: -.01em; margin-top: 2px; }
+  .delta { font-size: 12px; font-weight: 700; margin-top: 2px; }
+  .delta.up { color: var(--good); } .delta.down { color: var(--bad); } .delta.flat { color: var(--muted); }
+
+  .two { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .pad { padding: 20px; }
+  .chart-box { position: relative; height: 300px; margin-top: 12px; }
+  .donuts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 16px 0 8px; }
+  .donut { position: relative; height: 130px; }
+  .donut .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; font-size: 12px; }
+  .donut .center b { font-size: 16px; display: block; }
+  table.mini { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.mini th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: right; padding-bottom: 6px; }
+  table.mini th:first-child, table.mini td:first-child { text-align: left; }
+  table.mini td { border-top: 1px solid var(--line); padding: 8px 0; text-align: right; }
+  .pf { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .pf::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pf, var(--muted)); }
+
+  .funnel { display: grid; gap: 8px; margin-top: 14px; }
+  .f-row { display: grid; grid-template-columns: 90px 1fr 120px; gap: 12px; align-items: center; font-size: 13px; }
+  .f-bar { height: 26px; border-radius: 6px; background: var(--soft); overflow: hidden; }
+  .f-bar > span { display: block; height: 100%; background: var(--meta); opacity: .85; border-radius: 6px; }
+  .f-rate { text-align: right; color: var(--muted); font-size: 12px; }
+  .f-rate b { color: var(--ink); font-size: 13px; }
+
+  .insights { display: grid; gap: 10px; margin-top: 14px; }
+  .ins { display: grid; grid-template-columns: 10px 1fr; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--soft); }
+  .ins .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+  .ins.good .dot { background: var(--good); } .ins.watch .dot { background: var(--warn); } .ins.bad .dot { background: var(--bad); } .ins.info .dot { background: var(--muted); }
+  .ins b { display: block; font-size: 13px; }
+  .ins span { font-size: 13px; color: var(--muted); }
+  .notes { margin-top: 12px; padding: 12px 14px; border-left: 3px solid var(--ink); background: var(--soft); border-radius: 0 12px 12px 0; font-size: 13px; white-space: pre-line; }
+
+  .table-wrap { overflow: auto; max-height: 640px; }
+  table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+  table.data th, table.data td { padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
+  table.data thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); font-size: 12px; color: var(--muted); }
+  table.data .dim { text-align: left; }
+  table.data th:first-child, table.data td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  table.data thead th:first-child { z-index: 3; }
+  table.data tbody tr:hover td { background: var(--soft); }
+  table.data tfoot td { position: sticky; bottom: 0; background: var(--soft); font-weight: 700; }
+  .sort-btn { display: inline-flex; gap: 4px; font-weight: 700; }
+  .sort-ind { font-size: 10px; opacity: .35; } th[aria-sort] .sort-ind { opacity: 1; }
+  .roas-good { color: var(--good); font-weight: 800; } .roas-bad { color: var(--bad); font-weight: 800; } .roas-mid { font-weight: 800; }
+  .notice { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; }
+  .notice.error { border-color: var(--bad); }
+  .hidden { display: none !important; }
+  footer { padding: 24px 0 40px; font-size: 12px; color: var(--muted); text-align: center; }
+
+  @media (max-width: 960px) {
+    .two { grid-template-columns: minmax(0, 1fr); }
+    .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .strip > div:nth-child(5) { border-left: 0; }
+    .strip > div:nth-child(n+5) { border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 640px) {
+    .hero { grid-template-columns: minmax(0, 1fr); }
+    .hero > div + div { border-left: 0; border-top: 1px solid var(--hero-line); }
+    .hero .big { font-size: 32px; }
+    .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .strip > div { border-left: 0 !important; border-top: 1px solid var(--line); }
+    .f-row { grid-template-columns: 70px 1fr 90px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <div class="brand"><div class="mark">SMMR</div><h1>Meta 廣告成效報告<small>廣告帳號 1576292960694472</small></h1></div>
-  <div class="upd"><div><span class="muted">資料更新至</span><b id="upd">—</b></div><button class="btn" id="refresh" type="button">重新整理</button></div>
-</div></header>
+<header class="wrap">
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <p class="brand" id="brandName">Brand</p>
+      <div class="muted" id="brandSub" style="font-size:13px">電商廣告成效報告</div>
+    </div>
+    <div class="row">
+      <div style="text-align:right;font-size:12px" class="muted">資料更新至<br><b id="updatedAt" style="color:var(--ink)">—</b></div>
+      <button class="btn" id="refreshBtn" type="button">重新整理</button>
+    </div>
+  </div>
+</header>
 
-<div class="bar"><div class="wrap">
+<div class="wrap" style="margin-top:12px">
   <div class="row">
     <div class="seg" id="rangeSeg" role="group" aria-label="日期區間">
-      <button type="button" data-r="today">今日</button><button type="button" data-r="yday">昨日</button><button type="button" data-r="7d">近 7 天</button><button type="button" data-r="30d">近 30 天</button><button type="button" data-r="month">本月</button><button type="button" data-r="all">全部</button><button type="button" data-r="custom">自訂</button>
+      <button type="button" data-range="1d">最新一天</button>
+      <button type="button" data-range="7d">近 7 天</button>
+      <button type="button" data-range="14d">近 14 天</button>
+      <button type="button" data-range="30d">近 30 天</button>
+      <button type="button" data-range="month">本月</button>
+      <button type="button" data-range="custom">自訂</button>
     </div>
-    <div id="custom"><input type="date" id="from" aria-label="開始日期"><span class="muted">至</span><input type="date" id="to" aria-label="結束日期"></div>
+    <div id="customRange" class="row hidden">
+      <input type="date" id="fromInput" aria-label="開始日期"><span class="muted">至</span><input type="date" id="toInput" aria-label="結束日期">
+    </div>
+    <div class="seg" id="platformSeg" role="group" aria-label="渠道"></div>
   </div>
-  <p id="rangeLabel" class="muted" style="font-size:12px;margin:8px 0 0"></p>
-  <nav class="levels" id="levels" role="tablist" aria-label="檢視層級"></nav>
-</div></div>
+  <p class="muted" id="rangeLabel" style="font-size:12px;margin:8px 0 0"></p>
+  <nav class="tabs" id="levelTabs" role="tablist" aria-label="檢視層級"></nav>
+</div>
 
-<main class="wrap">
-  <div id="notice" role="status"></div>
+<main class="wrap grid" style="margin-top:20px">
+  <div id="notice" class="hidden"></div>
+
   <section class="hero" aria-label="主要成效">
-    <div><div class="l">總花費</div><div class="v" id="kSpend">—</div></div>
-    <div><div class="l">總購買價值（營收）</div><div class="v" id="kVal">—</div></div>
-    <div><div class="l">ROAS</div><div class="v big" id="kRoas">—</div><p id="roasLine"></p><div class="track"><i id="roasBar" style="width:0"></i></div></div>
-  </section>
-  <section class="card strip" id="strip" aria-label="效率指標"></section>
-  <section class="charts">
-    <div class="card">
-      <div class="hd"><h2>每日花費與<span id="lineName">ROAS</span></h2>
-        <div class="seg" id="lineSeg" role="group" aria-label="折線指標"><button type="button" data-m="roas">ROAS</button><button type="button" data-m="atc">加購</button><button type="button" data-m="conv">購買</button><button type="button" data-m="ctr">外連 CTR</button></div></div>
-      <div class="legend"><span><i style="background:var(--meta)"></i>花費</span><span><i id="lgLine" style="background:var(--accent);height:3px"></i><span id="lgName">ROAS</span></span></div>
-      <div class="fig"><canvas id="trend" role="img" aria-label="每日花費趨勢圖"></canvas></div>
-    </div>
-    <div class="card">
-      <h2>轉換漏斗</h2>
-      <p class="muted" style="font-size:12px;margin:4px 0 0">依所選日期與層級計算；長條為對數比例</p>
-      <div class="fun" id="funnel"></div>
+    <div><div class="label">總花費</div><div class="big" id="kSpend">—</div><div class="delta" id="dSpend"></div></div>
+    <div><div class="label">總轉換價值（營收）</div><div class="big" id="kValue">—</div><div class="delta" id="dValue"></div></div>
+    <div>
+      <div class="label">綜合 ROAS</div><div class="big" id="kRoas">—</div><div class="delta" id="dRoas"></div>
+      <div class="track" id="roasTrack"><div class="fill" id="roasBar" style="width:0"></div></div>
+      <div class="legend-line" id="roasSentence"></div>
     </div>
   </section>
-  <section class="card tbl">
-    <div class="hd"><div><h2 id="tTitle">明細</h2><p class="muted" id="tHint" style="font-size:12px;margin:2px 0 0"></p></div>
-      <div class="tools"><input id="q" class="search" type="search" placeholder="搜尋名稱" aria-label="搜尋名稱"><button id="copy" class="btn" type="button">複製 CSV</button></div></div>
-    <div class="scroll"><table id="tbl"></table></div>
+
+  <section class="card strip" id="kpiStrip" aria-label="效率指標"></section>
+
+  <div class="grid two">
+    <section class="card pad">
+      <div class="row" style="justify-content:space-between">
+        <h2>每日花費與 ROAS</h2>
+        <div class="row muted" id="trendLegend" style="font-size:12px;gap:14px"></div>
+      </div>
+      <div class="chart-box"><canvas id="trendChart" role="img" aria-label="每日花費與 ROAS 趨勢圖"></canvas></div>
+    </section>
+    <section class="card pad">
+      <h2 id="shareTitle">平台佔比</h2>
+      <p class="sub" id="shareSub">依所選日期與層級計算，不受渠道篩選影響</p>
+      <div class="donuts">
+        <div class="donut"><canvas id="shareSpend" role="img" aria-label="花費佔比"></canvas><div class="center"><span class="muted">花費</span><b id="shareSpendCenter">—</b></div></div>
+        <div class="donut"><canvas id="shareValue" role="img" aria-label="營收佔比"></canvas><div class="center"><span class="muted">營收</span><b id="shareValueCenter">—</b></div></div>
+      </div>
+      <div id="shareTable"></div>
+    </section>
+  </div>
+
+  <div class="grid two">
+    <section class="card pad">
+      <h2>重點洞察</h2>
+      <p class="sub">依規則自動判讀所選區間；與上一期同長度區間比較</p>
+      <div class="insights" id="insights"></div>
+      <div class="notes hidden" id="analystNotes"></div>
+    </section>
+    <section class="card pad" id="funnelCard">
+      <h2>購買漏斗</h2>
+      <p class="sub" id="funnelHint">曝光到購買各階段的轉換率</p>
+      <div class="funnel" id="funnel"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="row pad" style="justify-content:space-between;padding-bottom:12px">
+      <div><h2 id="tableTitle">明細</h2><p class="sub" id="tableHint"></p></div>
+      <div class="row">
+        <input type="search" class="search" id="searchInput" placeholder="搜尋名稱" aria-label="搜尋名稱">
+        <button class="btn" id="copyBtn" type="button">複製表格</button>
+        <button class="btn" id="exportBtn" type="button">下載 CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap"><table class="data" id="dataTable"></table></div>
+    <div class="pad hidden" id="tableMore" style="text-align:center"><button class="btn" id="moreBtn" type="button"></button></div>
   </section>
-  <footer id="foot"></footer>
 </main>
+<footer id="footer"></footer>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- 選用：把 CSV 直接貼在這裡即可離線使用（優先於 csvUrls）。保留空白則讀取 csvUrls。 -->
+<script type="text/csv" id="inlineCsv">
+</script>
+
 <script>
-{
-const START = '2026-11-30';
-
-const pad = n => String(n).padStart(2,'0');
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const pd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
-const add = (s,n) => { const d = pd(s); d.setDate(d.getDate()+n); return ymd(d); };
-const ddiff = (a,b) => Math.round((pd(b)-pd(a))/864e5);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const $ = id => document.getElementById(id);
-
-const LEVELS = [
-  {id:'acct', label:'帳戶整體', dims:[{k:'date',l:'日期'}]},
-  {id:'camp', label:'廣告活動', dims:[{k:'camp',l:'廣告活動'}]},
-  {id:'set', label:'廣告組合', dims:[{k:'set',l:'廣告組合'},{k:'camp',l:'廣告活動'}]},
-  {id:'ad', label:'廣告', dims:[{k:'ad',l:'廣告名稱'}]},
-];
-const money = (v,dec=0) => v==null ? '—' : 'NT$' + v.toLocaleString('zh-TW',{minimumFractionDigits:dec,maximumFractionDigits:dec});
-const int = v => v==null ? '—' : Math.round(v).toLocaleString('zh-TW');
-const pct = v => v==null ? '—' : (v*100).toFixed(2)+'%';
-const rx = v => v==null ? '—' : v.toFixed(2)+'x';
-const METRICS = [
-  {k:'spend',l:'花費',f:v=>money(v)},{k:'imp',l:'曝光',f:int},{k:'cpm',l:'CPM',f:v=>money(v,0)},
-  {k:'clk',l:'外連點擊',f:int},{k:'ctr',l:'外連 CTR',f:pct},{k:'cpc',l:'每次外連點擊成本',f:v=>money(v,2)},
-  {k:'atc',l:'加購',f:int},{k:'cpatc',l:'每次加購成本',f:v=>money(v,0)},{k:'reg',l:'註冊',f:int},
-  {k:'conv',l:'購買',f:int},{k:'val',l:'購買價值',f:v=>money(v)},{k:'roas',l:'ROAS',f:rx},{k:'cpa',l:'每次購買成本',f:v=>money(v,0)},
-];
-const STRIP = [
-  {k:'conv',l:'購買數',f:int},{k:'atc',l:'加購數',f:int},{k:'cpatc',l:'每次加購成本',f:v=>money(v,0)},{k:'ctr',l:'外連 CTR',f:pct},{k:'cpm',l:'CPM',f:v=>money(v,0)},
-];
-
-const zero = () => ({spend:0,imp:0,clk:0,atc:0,reg:0,conv:0,val:0});
-const addTo = (t,r) => { for (const k in zero()) t[k] += r[k]; };
-const derive = t => {
-  t.ctr = t.imp ? t.clk/t.imp : null; t.cpc = t.clk ? t.spend/t.clk : null; t.cpm = t.imp ? t.spend/t.imp*1000 : null;
-  t.cpatc = t.atc ? t.spend/t.atc : null; t.roas = t.spend ? t.val/t.spend : null; t.cpa = t.conv ? t.spend/t.conv : null; return t;
+/* =========================================================================
+   設定區：只需要修改這裡
+   ========================================================================= */
+const CONFIG = {
+  brandName: "smmr",
+  subtitle: "Meta 廣告成效報告",
+  currency: "TWD",
+  csvUrls: ["data.csv"],               // Google Sheets「發布到網路」的 CSV 網址，可放多個（各層級分頁）
+  defaultRange: "7d",        // 1d | 7d | 14d | 30d | month | custom
+  defaultLevel: 'Account',   // Account | Campaign | AdGroup | Ad
+  anchor: 'data',            // 'data'：以資料最新日期為「今天」；'today'：以實際今天為準
+  targetRoas: null,             // 目標 ROAS（客戶 KPI）；null 表示不顯示
+  grossMargin: null,         // 毛利率，用來算損益兩平 ROAS = 1 / 毛利率；null 表示不顯示
+  roasSuffix: "",            // 台灣慣例 ROAS 不加 x；需要時填 'x'
+  minSpendShareForInsight: 0.05, // 活動花費佔比低於此值不進入洞察
+  analystNotes: "帳戶 11/30 開始投放，到 12/05 共 6 天，花費 $8,816。購買只有 1 筆（$2,080，ROAS 0.24），現在還沒有足夠資料判斷 ROAS。\n4 個活動的優化目標都不一樣，各自用「每次成果成本」看：瀏覽_新客每次瀏覽內容 $1.1、購車_新客每次加入購物車 $134、結帳_舊客 1 次開始結帳花 $829（已暫停）、購買_舊客 12/03 才開始，還沒有購買。\n開始結帳 31 次，但購買只有 1 筆。請先拿後台訂單核對，確認購買事件有正常回傳。\n12/03 傍晚有多支廣告換了素材。之後購車_新客的曝光從每天約 7,000 降到 264（12/05），CPM 從約 $75 升到 $1,458，同時加入購物車從每天 1 次增加到 11–13 次，要再觀察 3–5 天才能確定是不是素材帶來的效果。",          // 分析師觀點（多行文字），會顯示在洞察區下方
+  pageSize: 100,
+  updateNote: "Meta 平台歸因，資料每日 09:00 與 18:00 自動更新",            // 例：'資料每日 09:00 與 18:00 自動更新'
 };
-const sum = rows => { const t = zero(); rows.forEach(r => addTo(t,r)); return derive(t); };
 
-let DATA = [], FETCHED = '—';
+/* =========================================================================
+   常數與工具
+   ========================================================================= */
+const LEVELS = [
+  { id: 'Account', label: '帳戶整體' },
+  { id: 'Campaign', label: '廣告活動' },
+  { id: 'AdGroup', label: '廣告群組' },
+  { id: 'Ad', label: '廣告' },
+];
+const PF_VAR = { 'Meta Ads': '--meta', 'Google Ads': '--google' };
+const pfVar = p => PF_VAR[p] || '--other';
+const DIMS = {
+  Account: [{ key: 'date', label: '日期' }, { key: 'platform', label: '平台' }],
+  Campaign: [{ key: 'campaign', label: '廣告活動' }, { key: 'platform', label: '平台' }],
+  AdGroup: [{ key: 'adgroup', label: '廣告群組' }, { key: 'campaign', label: '廣告活動' }, { key: 'platform', label: '平台' }],
+  Ad: [{ key: 'ad', label: '廣告名稱' }, { key: 'platform', label: '平台' }],
+};
+const BASE_KEYS = ['spend', 'imp', 'clk', 'conv', 'val', 'reach', 'lpv', 'atc', 'ic', 'res'];
 
-const st = {range:'7d', from:null, to:null, level:'acct', line:'roas', sort:null, q:''};
-let chart;
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const diffDays = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 864e5);
+const shortDate = s => `${s.slice(5, 7)}/${s.slice(8, 10)}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-function today(){ return ymd(new Date()); }
-function lastDate(){ return DATA.reduce((m,r) => r.date>m ? r.date : m, START); }
-function range(){
-  const t = today(), last = lastDate();
-  switch (st.range) {
-    case 'today': return {from:t, to:t};
-    case 'yday': return {from:add(t,-1), to:add(t,-1)};
-    case '30d': return {from:add(t,-29), to:t};
-    case 'month': return {from:t.slice(0,8)+'01', to:t};
-    case 'all': return {from:START, to:last > t ? last : t};
-    case 'custom': { let f = st.from || add(t,-6), e = st.to || t; if (f>e) [f,e] = [e,f]; return {from:f, to:e}; }
-    default: return {from:add(t,-6), to:t};
-  }
+function num(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  const n = parseFloat(String(v).replace(/[^0-9.\-eE]/g, ''));
+  return isFinite(n) ? n : 0;
 }
-const inR = (r,f,t) => r.date>=f && r.date<=t;
-const lv = () => LEVELS.find(l => l.id===st.level);
-const key = (r,dims) => dims.map(d => r[d.k]).join('\u001f');
+function normDate(v) {
+  const s = String(v || '').trim();
+  const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  const d = new Date(s);
+  return isNaN(d) ? '' : ymd(d);
+}
+function normLevel(v) {
+  const s = String(v || '').toLowerCase().replace(/[\s_-]/g, '');
+  return { account: 'Account', campaign: 'Campaign', adgroup: 'AdGroup', adset: 'AdGroup', ad: 'Ad' }[s] || '';
+}
+function normPlatform(v) {
+  const s = String(v || '').toLowerCase();
+  if (s.includes('meta') || s.includes('facebook')) return 'Meta Ads';
+  if (s.includes('google')) return 'Google Ads';
+  if (s.includes('tiktok')) return 'TikTok Ads';
+  if (s.includes('line')) return 'LINE Ads';
+  return String(v || '').trim() || '其他';
+}
+const pick = (r, ...names) => { for (const n of names) if (r[n] !== undefined && r[n] !== '') return r[n]; return undefined; };
 
-function group(rows, level){
-  const m = new Map();
-  for (const r of rows){
-    const k = key(r, level.dims);
-    if (!m.has(k)){ const g = zero(); level.dims.forEach(d => g[d.k] = r[d.k]); g._sets = new Set(); m.set(k,g); }
-    const g = m.get(k); addTo(g,r); if (level.id==='ad') g._sets.add(r.camp+'|'+r.set);
+/* 指標推導：全部用加總後再相除（加權），不可平均比率 */
+function derive(t) {
+  t.ctr = t.imp ? t.clk / t.imp : null;
+  t.cpc = t.clk ? t.spend / t.clk : null;
+  t.cpm = t.imp ? t.spend / t.imp * 1000 : null;
+  t.roas = t.spend ? t.val / t.spend : null;
+  t.cvr = t.clk ? t.conv / t.clk : null;
+  t.cpa = t.conv ? t.spend / t.conv : null;
+  t.aov = t.conv ? t.val / t.conv : null;
+  t.freq = t.reach ? t.imp / t.reach : null;
+  t.cpr = t.res ? t.spend / t.res : null;
+  return t;
+}
+const emptyTotals = () => Object.fromEntries(BASE_KEYS.map(k => [k, 0]));
+const addTo = (t, r) => { BASE_KEYS.forEach(k => { t[k] += r[k] || 0; }); };
+const sumRows = rows => { const t = emptyTotals(); rows.forEach(r => addTo(t, r)); return derive(t); };
+
+const moneyFmt = {};
+function fmtMoney(v, dec = 0) {
+  if (v === null || v === undefined) return '—';
+  moneyFmt[dec] ||= new Intl.NumberFormat('zh-TW', { style: 'currency', currency: CONFIG.currency, minimumFractionDigits: dec, maximumFractionDigits: dec });
+  return moneyFmt[dec].format(v);
+}
+function fmtCompactMoney(v) {
+  if (v === null || v === undefined) return '—';
+  if (Math.abs(v) >= 1e6) return fmtMoney(v / 1e6, 1) + 'M';
+  if (Math.abs(v) >= 1e4) return fmtMoney(v / 1e3, 0) + 'K';
+  return fmtMoney(v);
+}
+const fmtInt = v => v === null || v === undefined ? '—' : Math.round(v).toLocaleString('zh-TW');
+const fmtConv = v => v === null || v === undefined ? '—' : (Math.abs(v - Math.round(v)) < 0.005 ? fmtInt(v) : v.toLocaleString('zh-TW', { maximumFractionDigits: 2 }));
+const fmtPct = v => v === null || v === undefined ? '—' : (v * 100).toFixed(2) + '%';
+const fmtRoas = v => v === null || v === undefined ? '—' : v.toFixed(2) + CONFIG.roasSuffix;
+const fmtFreq = v => v === null || v === undefined ? '—' : v.toFixed(2);
+
+const METRICS = [
+  { key: 'spend', label: '花費', fmt: v => fmtMoney(v) },
+  { key: 'imp', label: '曝光', fmt: fmtInt },
+  { key: 'cpm', label: 'CPM', fmt: v => fmtMoney(v, 0) },
+  { key: 'clk', label: '點擊', fmt: fmtInt },
+  { key: 'ctr', label: 'CTR', fmt: fmtPct },
+  { key: 'cpc', label: 'CPC', fmt: v => fmtMoney(v, 2) },
+  { key: 'conv', label: '購買數', fmt: fmtConv },
+  { key: 'cvr', label: 'CVR', fmt: fmtPct },
+  { key: 'cpa', label: 'CPA', fmt: v => fmtMoney(v, 0) },
+  { key: 'aov', label: '客單價', fmt: v => fmtMoney(v, 0) },
+  { key: 'val', label: '轉換價值', fmt: v => fmtMoney(v) },
+  { key: 'roas', label: 'ROAS', fmt: fmtRoas },
+];
+/* 成果欄（Results / Result_Type）：活動各自的優化目標不同時使用；帳戶層級混在一起沒有意義，所以不顯示 */
+const RESULT_METRICS = [
+  { key: 'rtype', label: '成果類型', fmt: v => v ? esc(v) : '—', text: true },
+  { key: 'res', label: '成果', fmt: fmtConv },
+  { key: 'cpr', label: '每次成果成本', fmt: v => fmtMoney(v, 1) },
+];
+const hasResults = () => DATA.some(r => r.res > 0);
+function metricsFor(level) {
+  if (level === 'Account' || !hasResults()) return METRICS;
+  return [METRICS[0], ...RESULT_METRICS, ...METRICS.slice(1)];
+}
+/* better：數值變大是好事(up)或壞事(down)；rate：變化用百分點顯示 */
+const SECONDARY_KPIS = [
+  { key: 'conv', label: '購買數', fmt: fmtConv, better: 'up' },
+  { key: 'aov', label: '客單價 AOV', fmt: v => fmtMoney(v, 0), better: 'up' },
+  { key: 'cpa', label: 'CPA', fmt: v => fmtMoney(v, 0), better: 'down' },
+  { key: 'cvr', label: 'CVR', fmt: fmtPct, better: 'up', rate: true },
+  { key: 'ctr', label: 'CTR', fmt: fmtPct, better: 'up', rate: true },
+  { key: 'cpc', label: 'CPC', fmt: v => fmtMoney(v, 2), better: 'down' },
+  { key: 'cpm', label: 'CPM', fmt: v => fmtMoney(v, 0), better: 'down' },
+];
+const breakEvenRoas = () => CONFIG.grossMargin ? 1 / CONFIG.grossMargin : null;
+
+/* =========================================================================
+   狀態與資料
+   ========================================================================= */
+let DATA = [], IS_DEMO = false, PLATFORMS = [], MAX_DATE = null;
+const state = { range: CONFIG.defaultRange, customFrom: null, customTo: null, platform: 'all', level: CONFIG.defaultLevel, sort: null, search: '', limit: CONFIG.pageSize };
+const charts = {};
+
+const validUrls = () => CONFIG.csvUrls.map(u => String(u).trim()).filter(u => u && !/^javascript:/i.test(u));
+function parseCsvUrl(url) {
+  const busted = url + (url.includes('?') ? '&' : '?') + '_=' + Date.now();
+  return new Promise((resolve, reject) => Papa.parse(busted, {
+    download: true, header: true, skipEmptyLines: true, transformHeader: h => h.trim(),
+    complete: res => resolve(res.data),
+    error: err => reject(new Error(`無法讀取 ${url}：${err && err.message ? err.message : err}`)),
+  }));
+}
+function toRow(r) {
+  const level = normLevel(r.Level);
+  const date = normDate(r.Date);
+  if (!level || !date) return null;
+  return {
+    date, level, platform: normPlatform(r.Platform),
+    campaign: String(r.Campaign_Name ?? 'All').trim() || '(未命名)',
+    adgroup: String(pick(r, 'AdGroup_Name', 'AdSet_Name') ?? 'All').trim() || '(未命名)',
+    ad: String(r.Ad_Name ?? 'All').trim() || '(未命名)',
+    spend: num(r.Spend), imp: num(r.Impressions), clk: num(pick(r, 'Clicks', 'Link_Clicks')),
+    conv: num(pick(r, 'Conversions', 'Purchases')), val: num(pick(r, 'Conversion_Value', 'Purchase_Value')),
+    res: num(r.Results), rtype: String(r.Result_Type || '').trim(),
+    reach: num(r.Reach), lpv: num(r.Landing_Page_Views), atc: num(pick(r, 'Add_To_Cart', 'AddToCart')), ic: num(pick(r, 'Initiate_Checkout', 'InitiateCheckout')),
+  };
+}
+async function loadData() {
+  const inline = document.getElementById('inlineCsv').textContent.trim();
+  if (inline) {
+    IS_DEMO = false;
+    return Papa.parse(inline, { header: true, skipEmptyLines: true, transformHeader: h => h.trim() }).data.map(toRow).filter(Boolean);
   }
-  return [...m.values()].map(derive);
+  const urls = validUrls();
+  if (!urls.length) { IS_DEMO = true; return makeDemo(); }
+  IS_DEMO = false;
+  const parts = await Promise.all(urls.map(parseCsvUrl));
+  return parts.flat().map(toRow).filter(Boolean);
 }
 
-function render(){
-  const {from,to} = range();
-  $('rangeLabel').textContent = `${from} 至 ${to}（${ddiff(from,to)+1} 天）・資料自 ${START} 起`;
-  const cur = DATA.filter(r => inR(r,from,to));
-  const tot = sum(cur), has = cur.some(r => r.spend || r.imp);
-  // level tabs
-  $('levels').innerHTML = LEVELS.map(l => {
-    const n = l.id==='acct' ? new Set(cur.map(r => r.date)).size : new Set(cur.filter(r=>r.spend||r.imp).map(r => key(r,l.dims))).size;
-    return `<button type="button" role="tab" data-l="${l.id}" aria-selected="${st.level===l.id}">${l.label}<span>${n}${l.id==='acct'?' 天':''}</span></button>`;
+/* 示範資料：與資料規格一致（四個層級、含漏斗欄位） */
+function makeDemo() {
+  let seed = 20261206;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const between = (a, b) => a + (b - a) * rnd();
+  const structure = {
+    'Meta Ads': {
+      'ASC_全商品_轉換': { 'ASC_廣泛': ['主視覺_影片', '輪播_熱銷TOP5', '限時折扣_靜態圖'] },
+      '再行銷_加購未結帳': { 'ATC_7天': ['動態商品廣告', '限時折扣_靜態圖'], 'VC_14天': ['開箱短影音'] },
+      '開發_類似受眾': { 'LAL_購買1%': ['主視覺_影片', '開箱短影音'] },
+    },
+    'Google Ads': {
+      '搜尋_品牌字': { '品牌字_完全比對': ['品牌字_RSA_1'] },
+      '搜尋_通用字': { '保養品_詞組': ['通用字_RSA_1'], '精華液_廣泛': ['通用字_RSA_2'] },
+      'PMax_全商品': { '全部商品': ['PMax_素材組合'] },
+    },
+  };
+  const today = ymd(new Date());
+  const leaves = [];
+  for (let i = 59; i >= 0; i--) {
+    const date = addDays(today, -i);
+    const dow = parseYmd(date).getDay();
+    const dayFactor = (dow === 0 || dow === 6 ? 1.15 : 1) * (1 + (59 - i) / 120);
+    for (const [platform, camps] of Object.entries(structure)) {
+      for (const [campaign, groups] of Object.entries(camps)) {
+        for (const [adgroup, ads] of Object.entries(groups)) {
+          for (const ad of ads) {
+            const isMeta = platform === 'Meta Ads';
+            const retarget = campaign.includes('再行銷') || campaign.includes('品牌字');
+            const spend = between(isMeta ? 600 : 300, isMeta ? 2800 : 2000) * dayFactor;
+            const imp = Math.round(spend * between(isMeta ? 18 : 6, isMeta ? 30 : 14));
+            const reach = Math.round(imp / between(1.3, retarget ? 3.2 : 1.9));
+            const clk = Math.round(imp * between(isMeta ? 0.009 : 0.03, isMeta ? 0.02 : 0.08));
+            const lpv = Math.round(clk * between(0.7, 0.9));
+            const atc = Math.round(lpv * between(0.05, retarget ? 0.16 : 0.1));
+            const ic = Math.round(atc * between(0.35, 0.6));
+            const conv = Math.round(ic * between(0.3, retarget ? 0.75 : 0.55));
+            const val = Math.round(conv * between(1100, 2100));
+            leaves.push({ date, platform, campaign, adgroup, ad, spend: Math.round(spend * 100) / 100, imp, reach, clk, lpv, atc, ic, conv, val });
+          }
+        }
+      }
+    }
+  }
+  const roll = (level, keyFn, dimFn) => {
+    const map = new Map();
+    for (const l of leaves) {
+      const k = keyFn(l);
+      if (!map.has(k)) map.set(k, { ...dimFn(l), level, ...emptyTotals() });
+      addTo(map.get(k), l);
+    }
+    return [...map.values()];
+  };
+  return [
+    ...roll('Account', l => `${l.date}|${l.platform}`, l => ({ date: l.date, platform: l.platform, campaign: 'All', adgroup: 'All', ad: 'All' })),
+    ...roll('Campaign', l => `${l.date}|${l.platform}|${l.campaign}`, l => ({ date: l.date, platform: l.platform, campaign: l.campaign, adgroup: 'All', ad: 'All' })),
+    ...roll('AdGroup', l => `${l.date}|${l.platform}|${l.campaign}|${l.adgroup}`, l => ({ date: l.date, platform: l.platform, campaign: l.campaign, adgroup: l.adgroup, ad: 'All' })),
+    ...roll('Ad', l => `${l.date}|${l.platform}|${l.ad}`, l => ({ date: l.date, platform: l.platform, campaign: 'All', adgroup: 'All', ad: l.ad })),
+  ];
+}
+
+/* =========================================================================
+   篩選計算
+   ========================================================================= */
+function anchorDay() { return CONFIG.anchor === 'data' && MAX_DATE ? MAX_DATE : ymd(new Date()); }
+function getRange() {
+  const end = anchorDay();
+  const n = { '1d': 1, '7d': 7, '14d': 14, '30d': 30 }[state.range];
+  if (n) return { from: addDays(end, -(n - 1)), to: end };
+  if (state.range === 'month') return { from: end.slice(0, 8) + '01', to: end };
+  let f = state.customFrom || addDays(end, -6), t = state.customTo || end;
+  if (f > t) [f, t] = [t, f];
+  return { from: f, to: t };
+}
+/* 上一期：緊接在本期之前、同長度 */
+function prevRange(from, to) { const len = diffDays(from, to) + 1; return { from: addDays(from, -len), to: addDays(from, -1) }; }
+const platformMatch = r => state.platform === 'all' || r.platform === state.platform;
+const inRange = (r, from, to) => r.date >= from && r.date <= to;
+const groupKey = (r, level) => DIMS[level].map(d => r[d.key]).join('\u001f');
+function groupBy(rows, level) {
+  const map = new Map();
+  for (const r of rows) {
+    const k = groupKey(r, level);
+    if (!map.has(k)) { const g = { ...emptyTotals(), _groups: new Set() }; DIMS[level].forEach(d => { g[d.key] = r[d.key]; }); map.set(k, g); }
+    const g = map.get(k); addTo(g, r);
+    if (r.rtype) g.rtype = !g.rtype || g.rtype === r.rtype ? r.rtype : '混合';
+    if (level === 'Ad' && r.adgroup !== 'All') g._groups.add(`${r.campaign}|${r.adgroup}`);
+  }
+  return [...map.values()].map(derive);
+}
+function deltaInfo(cur, prev, rate) {
+  if (cur === null || cur === undefined || prev === null || prev === undefined) return null;
+  if (rate) return { v: (cur - prev) * 100, unit: 'pp' };
+  if (!prev) return null;
+  return { v: (cur - prev) / prev * 100, unit: '%' };
+}
+function deltaHtml(d, better, cls = 'delta') {
+  if (!d) return `<span class="${cls} flat">上期無資料</span>`;
+  const flat = Math.abs(d.v) < 0.5 && d.unit === '%' || Math.abs(d.v) < 0.005 && d.unit === 'pp';
+  const good = better === 'up' ? d.v > 0 : d.v < 0;
+  const tone = flat ? 'flat' : good ? 'up' : 'down';
+  const arrow = d.v > 0 ? '▲' : d.v < 0 ? '▼' : '';
+  const txt = d.unit === 'pp' ? `${Math.abs(d.v).toFixed(2)}pp` : `${Math.abs(d.v).toFixed(1)}%`;
+  return `<span class="${cls} ${tone}">${arrow} ${txt} vs 上期</span>`;
+}
+
+/* =========================================================================
+   繪製
+   ========================================================================= */
+function render() {
+  const { from, to } = getRange();
+  const p = prevRange(from, to);
+  const len = diffDays(from, to) + 1;
+  const levelRows = DATA.filter(r => r.level === state.level);
+  const base = levelRows.filter(platformMatch);
+  const cur = base.filter(r => inRange(r, from, to));
+  const prev = base.filter(r => inRange(r, p.from, p.to));
+  document.getElementById('rangeLabel').textContent = `${from} 至 ${to}（${len} 天）｜比較期間 ${p.from} 至 ${p.to}`;
+  const tCur = sumRows(cur), tPrev = prev.length ? sumRows(prev) : null;
+  renderLevelTabs(from, to);
+  renderKpis(tCur, tPrev, cur.length > 0);
+  renderTrend(cur, from, to);
+  renderShare(levelRows.filter(r => inRange(r, from, to)), from, to);
+  renderFunnel(tCur);
+  renderInsights(from, to, p, tCur, tPrev);
+  renderTable(cur);
+}
+
+function renderLevelTabs(from, to) {
+  const scoped = DATA.filter(r => platformMatch(r) && inRange(r, from, to));
+  document.getElementById('levelTabs').innerHTML = LEVELS.map(l => {
+    const rows = scoped.filter(r => r.level === l.id);
+    const count = l.id === 'Account' ? new Set(rows.map(r => r.platform)).size : new Set(rows.map(r => groupKey(r, l.id))).size;
+    return `<button type="button" role="tab" class="tab" data-level="${l.id}" aria-selected="${state.level === l.id}">${l.label}<span class="count">${count}${l.id === 'Account' ? ' 個平台' : ''}</span></button>`;
   }).join('');
-  // hero
-  $('kSpend').textContent = has ? money(tot.spend) : '—';
-  $('kVal').textContent = has ? money(tot.val) : '—';
-  $('kRoas').textContent = has ? rx(tot.roas) : '—';
-  $('roasLine').textContent = !has ? '此區間沒有資料' : tot.roas==null ? '此區間沒有花費' : `每投入 NT$1 廣告費，帶回 ${money(tot.roas,2)} 營收`;
-  $('roasBar').style.width = has && tot.roas ? Math.min(100, tot.roas/5*100)+'%' : '0';
-  $('strip').innerHTML = STRIP.map(m => `<div><div class="l">${m.l}</div><div class="v">${has ? m.f(tot[m.k]) : '—'}</div></div>`).join('');
-  drawTrend(cur, from, to);
-  drawFunnel(tot, has);
-  drawTable(cur);
 }
 
-function drawTrend(rows, from, to){
-  if (!window.Chart) return;
-  const days = []; for (let d=from; d<=to; d=add(d,1)) days.push(d);
-  const by = new Map(days.map(d => [d, zero()]));
-  rows.forEach(r => { const b = by.get(r.date); if (b) addTo(b,r); });
-  const tots = days.map(d => derive(by.get(d)));
-  const L = {roas:{n:'ROAS',f:rx,t:v=>v.toFixed(1)+'x'},atc:{n:'加購',f:int,t:v=>v},conv:{n:'購買',f:int,t:v=>v},ctr:{n:'外連 CTR',f:pct,t:v=>(v*100).toFixed(1)+'%'}}[st.line];
-  $('lineName').textContent = $('lgName').textContent = L.n;
+function renderKpis(t, tp, hasData) {
+  const set = (id, v) => { document.getElementById(id).textContent = hasData ? v : '—'; };
+  set('kSpend', fmtMoney(t.spend)); set('kValue', fmtMoney(t.val)); set('kRoas', fmtRoas(t.roas));
+  const hd = (key, better) => hasData ? deltaHtml(tp ? deltaInfo(t[key], tp[key]) : null, better) : '';
+  document.getElementById('dSpend').innerHTML = hd('spend', 'flat');
+  document.getElementById('dValue').innerHTML = hd('val', 'up');
+  document.getElementById('dRoas').innerHTML = hd('roas', 'up');
+  // 花費漲跌本身無好壞，以中性色呈現
+  document.querySelectorAll('#dSpend .delta').forEach(el => { el.classList.remove('up', 'down'); el.style.color = 'var(--hero-muted)'; });
+
+  const be = breakEvenRoas(), target = CONFIG.targetRoas;
+  const scaleMax = Math.max(10, (target || 0) * 1.5, (t.roas || 0) * 1.1);
+  const bar = document.getElementById('roasBar');
+  const track = document.getElementById('roasTrack');
+  track.querySelectorAll('.mark').forEach(m => m.remove());
+  [[target, 'mark'], [be, 'mark be']].forEach(([v, cls]) => {
+    if (!v) return;
+    const m = document.createElement('div'); m.className = cls; m.style.left = Math.min(100, v / scaleMax * 100) + '%'; track.appendChild(m);
+  });
+  const s = document.getElementById('roasSentence');
+  if (hasData && t.roas !== null) {
+    bar.style.width = Math.min(100, t.roas / scaleMax * 100) + '%';
+    bar.classList.toggle('under', !!target && t.roas < target);
+    const parts = [`每投入 ${fmtMoney(1)} 帶回 ${fmtMoney(t.roas, 2)} 營收`];
+    if (target) parts.push(`目標 ${fmtRoas(target)}`);
+    if (be) parts.push(`損益兩平 ${fmtRoas(be)}`);
+    s.textContent = parts.join('｜');
+  } else { bar.style.width = '0%'; s.textContent = hasData ? '此區間沒有花費' : '此區間沒有資料'; }
+
+  document.getElementById('kpiStrip').innerHTML = SECONDARY_KPIS.map(m => `
+    <div><div class="k-label">${m.label}</div>
+      <div class="k-val">${hasData ? m.fmt(t[m.key]) : '—'}</div>
+      ${hasData ? deltaHtml(tp ? deltaInfo(t[m.key], tp[m.key], m.rate) : null, m.better) : ''}</div>`).join('');
+}
+
+function chartBase() {
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-  Chart.defaults.color = css('--muted'); Chart.defaults.borderColor = css('--line');
-  const line = tots.map(t => st.line==='roas' ? (t.spend ? t.roas : null) : st.line==='ctr' ? t.ctr : t[st.line]);
-  chart?.destroy();
-  chart = new Chart($('trend'), {
-    data:{labels:days.map(d => d.slice(5).replace('-','/')), datasets:[
-      {type:'bar',label:'花費',data:tots.map(t => Math.round(t.spend)),backgroundColor:css('--meta'),borderRadius:4,maxBarThickness:32,yAxisID:'y',order:2},
-      {type:'line',label:L.n,data:line,borderColor:css('--accent'),backgroundColor:css('--accent'),borderWidth:2.5,pointRadius:days.length>31?0:3,tension:.3,spanGaps:true,yAxisID:'y1',order:0},
-    ]},
-    options:{responsive:true,maintainAspectRatio:false,animation:matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:400},interaction:{mode:'index',intersect:false},
-      plugins:{legend:{display:false},tooltip:{callbacks:{title:i => days[i[0].dataIndex],label:c => c.dataset.yAxisID==='y1' ? ` ${L.n}：${L.f(c.raw)}` : ` 花費：${money(c.raw)}`,
-        afterBody:i => { const t = tots[i[0].dataIndex]; return [`加購 ${int(t.atc)}・購買 ${int(t.conv)}`]; }}}},
-      scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkipPadding:12}},y:{beginAtZero:true,ticks:{callback:v => v>=1000 ? (v/1000)+'K' : v}},
-        y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},ticks:{callback:L.t,precision:st.line==='atc'||st.line==='conv'?0:undefined}}}}
+  Chart.defaults.color = cssVar('--muted');
+  Chart.defaults.borderColor = cssVar('--line');
+  Chart.defaults.animation = matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 400 };
+}
+
+function renderTrend(rows, from, to) {
+  chartBase();
+  const days = []; for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+  const pfs = state.platform === 'all' ? PLATFORMS : [state.platform];
+  const byDay = new Map(days.map(d => [d, Object.fromEntries([['all', emptyTotals()], ...pfs.map(p => [p, emptyTotals()])])]));
+  rows.forEach(r => { const b = byDay.get(r.date); if (!b) return; addTo(b.all, r); if (b[r.platform]) addTo(b[r.platform], r); });
+  const datasets = pfs.map(pf => ({
+    type: 'bar', label: `${pf.replace(' Ads', '')} 花費`, data: days.map(d => Math.round(byDay.get(d)[pf].spend)),
+    backgroundColor: cssVar(pfVar(pf)), borderRadius: 4, maxBarThickness: 28, stack: 'spend', yAxisID: 'y', order: 2,
+  }));
+  datasets.push({
+    type: 'line', label: 'ROAS', data: days.map(d => { const t = byDay.get(d).all; return t.spend ? t.val / t.spend : null; }),
+    borderColor: cssVar('--roas'), backgroundColor: cssVar('--roas'), borderWidth: 2.5, pointRadius: days.length > 31 ? 0 : 3, tension: .3, spanGaps: true, yAxisID: 'y1', order: 0,
+  });
+  if (CONFIG.targetRoas) datasets.push({
+    type: 'line', label: '目標 ROAS', data: days.map(() => CONFIG.targetRoas), borderColor: cssVar('--target'), backgroundColor: cssVar('--target'),
+    borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, yAxisID: 'y1', order: 1,
+  });
+  document.getElementById('trendLegend').innerHTML = datasets.map(ds =>
+    `<span class="row" style="gap:6px"><span style="width:10px;height:${ds.type === 'line' ? '3px' : '10px'};border-radius:2px;background:${ds.backgroundColor}"></span>${esc(ds.label)}</span>`).join('');
+  charts.trend?.destroy();
+  charts.trend = new Chart(document.getElementById('trendChart'), {
+    data: { labels: days.map(shortDate), datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        title: items => days[items[0].dataIndex],
+        label: ctx => ctx.dataset.yAxisID === 'y1' ? ` ${ctx.dataset.label}：${fmtRoas(ctx.raw)}` : ` ${ctx.dataset.label}：${fmtMoney(ctx.raw)}`,
+      } } },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 12 } },
+        y: { stacked: true, beginAtZero: true, ticks: { callback: v => fmtCompactMoney(v) } },
+        y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { callback: v => v.toFixed(1) + CONFIG.roasSuffix } },
+      },
+    },
   });
 }
 
-function drawFunnel(t, has){
-  const steps = [['曝光',t.imp],['外連點擊',t.clk],['加購',t.atc],['購買',t.conv]];
-  const max = Math.log10(Math.max(10, t.imp+1));
-  $('funnel').innerHTML = steps.map(([n,v],i) => {
-    const w = has && v>0 ? Math.max(3, Math.log10(v+1)/max*100) : 0;
-    const prev = i ? steps[i-1][1] : null;
-    const rate = i && prev ? `${steps[i-1][0]}→${n} ${(v/prev*100).toFixed(2)}%` : i ? `${steps[i-1][0]}→${n} —` : '';
-    return `<div><div class="st"><span>${n}</span><b>${has ? int(v) : '—'}</b></div><div class="tr"><i style="width:${w}%"></i></div>${rate?`<div class="rt">${rate}</div>`:''}</div>`;
+/* 活動名稱縮短：去掉開頭年份與檔期日期，例 2026_購買_年菜_1116-0128_新客 → 購買_年菜_新客；202611_購車_新客 → 購車_新客 */
+const shortName = k => String(k).replace(/^20\d\d(\d\d)?[_-]/, '').replace(/[_-]\d{3,4}[-~]\d{3,4}/, '');
+/* 只有一個平台時，佔比改看「廣告活動」（前 5 名＋其他） */
+const CAMP_COLORS = ['--meta', '--google', '--roas', '--other', '--warn', '--muted'];
+function shareGroups(rows, from, to) {
+  if (PLATFORMS.length > 1) return { keys: PLATFORMS, keyOf: r => r.platform, rows, color: (k, i) => cssVar(pfVar(k)), label: k => k.replace(' Ads', ''), byPlatform: true };
+  const camp = DATA.filter(r => r.level === 'Campaign' && inRange(r, from, to));
+  const spend = {}; camp.forEach(r => { spend[r.campaign] = (spend[r.campaign] || 0) + r.spend; });
+  const top = Object.keys(spend).sort((a, b) => spend[b] - spend[a]);
+  const keep = new Set(top.slice(0, 5));
+  const keys = top.length > 5 ? [...top.slice(0, 5), '其他'] : top;
+  return { keys, keyOf: r => keep.has(r.campaign) ? r.campaign : '其他', rows: camp, color: (k, i) => cssVar(CAMP_COLORS[i] || '--muted'), label: shortName, byPlatform: false };
+}
+function renderShare(rows, from, to) {
+  chartBase();
+  const G = shareGroups(rows, from, to);
+  document.getElementById('shareTitle').textContent = G.byPlatform ? '平台佔比' : '廣告活動佔比';
+  document.getElementById('shareSub').textContent = G.byPlatform ? '依所選日期與層級計算，不受渠道篩選影響' : '花費前 5 名活動的花費與營收佔比';
+  const per = Object.fromEntries(G.keys.map(k => [k, emptyTotals()]));
+  G.rows.forEach(r => { const k = G.keyOf(r); if (per[k]) addTo(per[k], r); });
+  G.keys.forEach(k => derive(per[k]));
+  const KEYS = G.keys;
+  const tS = KEYS.reduce((s, p) => s + per[p].spend, 0), tV = KEYS.reduce((s, p) => s + per[p].val, 0);
+  const colors = KEYS.map((k, i) => G.color(k, i));
+  const make = (id, key, total) => {
+    charts[id]?.destroy();
+    const has = total > 0;
+    charts[id] = new Chart(document.getElementById(id), {
+      type: 'doughnut',
+      data: { labels: KEYS.map(G.label), datasets: [{ data: has ? KEYS.map(p => per[p][key]) : [1], backgroundColor: has ? colors : [cssVar('--soft')], borderWidth: 0 }] },
+      options: { cutout: '72%', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: has, callbacks: { label: c => ` ${c.label}：${fmtMoney(c.raw)}（${(c.raw / total * 100).toFixed(1)}%）` } } } },
+    });
+  };
+  make('shareSpend', 'spend', tS); make('shareValue', 'val', tV);
+  document.getElementById('shareSpendCenter').textContent = fmtCompactMoney(tS);
+  document.getElementById('shareValueCenter').textContent = fmtCompactMoney(tV);
+  const share = (v, t) => t ? (v / t * 100).toFixed(1) + '%' : '—';
+  document.getElementById('shareTable').innerHTML = `<table class="mini"><thead><tr><th>${G.byPlatform ? '平台' : '廣告活動'}</th><th>花費佔比</th><th>營收佔比</th><th>ROAS</th></tr></thead><tbody>${
+    KEYS.map((p, i) => `<tr><td title="${esc(G.label(p))}" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="pf" style="--pf:${colors[i]}">${esc(G.label(p))}</span></td><td>${share(per[p].spend, tS)}</td><td>${share(per[p].val, tV)}</td><td><b>${fmtRoas(per[p].roas)}</b></td></tr>`).join('')}</tbody></table>`;
+}
+
+function renderFunnel(t) {
+  const steps = [
+    { key: 'imp', label: '曝光' }, { key: 'clk', label: '點擊' }, { key: 'lpv', label: '到達頁面' },
+    { key: 'atc', label: '加入購物車' }, { key: 'ic', label: '開始結帳' }, { key: 'conv', label: '購買' },
+  ].filter(s => s.key === 'imp' || s.key === 'clk' || s.key === 'conv' || t[s.key] > 0);
+  const card = document.getElementById('funnelCard');
+  if (!t.imp) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const partial = steps.length < 6;
+  document.getElementById('funnelHint').textContent = partial
+    ? '部分漏斗欄位沒有資料，只顯示可計算的階段（Google Ads 通常沒有加購／結帳事件）'
+    : '曝光到購買各階段的轉換率；長條寬度以點擊為 100%';
+  const top = t.clk || 1;
+  document.getElementById('funnel').innerHTML = steps.map((s, i) => {
+    const v = t[s.key];
+    const prevV = i ? t[steps[i - 1].key] : null;
+    const rate = i && prevV ? v / prevV : null;
+    const width = s.key === 'imp' ? 100 : Math.max(1.5, Math.min(100, v / top * 100));
+    return `<div class="f-row"><div><b>${s.label}</b></div>
+      <div class="f-bar"><span style="width:${width}%;${s.key === 'imp' ? 'opacity:.35' : ''}"></span></div>
+      <div class="f-rate"><b>${fmtInt(v)}</b><br>${rate !== null ? '前一步 ' + fmtPct(rate) : '&nbsp;'}</div></div>`;
   }).join('');
 }
 
-function drawTable(rows){
-  const L = lv();
-  if (!st.sort) st.sort = L.id==='acct' ? {k:'date',d:'desc'} : {k:'spend',d:'desc'};
-  let g = group(rows, L).filter(x => L.id==='acct' || x.spend || x.imp);
-  const q = st.q.trim().toLowerCase();
-  if (q) g = g.filter(x => L.dims.some(d => String(x[d.k]).toLowerCase().includes(q)));
-  const {k,d} = st.sort, m = d==='asc' ? 1 : -1;
-  g.sort((a,b) => { const va=a[k], vb=b[k]; if (va==null&&vb==null) return 0; if (va==null) return 1; if (vb==null) return -1; return typeof va==='string' ? va.localeCompare(vb,'zh-Hant')*m : (va-vb)*m; });
-  lastRows = g;
-  $('tTitle').textContent = L.label + '明細';
-  $('tHint').textContent = ({acct:'每日帳戶成效',camp:'依廣告活動彙總所選區間',set:'依廣告組合彙總所選區間',ad:'同名廣告已跨廣告組合加總'})[L.id] + `，共 ${g.length} 列`;
-  const aria = x => st.sort.k===x ? `aria-sort="${st.sort.d==='asc'?'ascending':'descending'}"` : '';
-  const ind = x => st.sort.k===x ? (st.sort.d==='asc'?'▲':'▼') : '↕';
-  const head = [...L.dims.map(x => `<th class="d" ${aria(x.k)}><button class="sb" type="button" data-s="${x.k}">${x.l}<s>${ind(x.k)}</s></button></th>`),
-    ...METRICS.map(x => `<th ${aria(x.k)}><button class="sb" type="button" data-s="${x.k}">${x.l}<s>${ind(x.k)}</s></button></th>`)].join('');
-  const cell = (r,x) => x.k==='ad' && r._sets.size>1 ? `${esc(r.ad)} <span class="muted" style="font-size:12px">（${r._sets.size} 個組合）</span>` : esc(r[x.k]);
-  const body = g.length ? g.map(r => `<tr>${L.dims.map((x,i) => `<td class="d" ${i?'':'style="font-weight:600"'} title="${esc(r[x.k])}">${cell(r,x)}</td>`).join('')}${METRICS.map(x => `<td ${x.k==='roas'?'style="font-weight:700"':''}>${x.f(r[x.k])}</td>`).join('')}</tr>`).join('')
-    : `<tr><td class="d empty" colspan="${L.dims.length+METRICS.length}"><b>此區間沒有${L.label}資料</b><div class="muted" style="font-size:12px">請改選較長的日期區間</div></td></tr>`;
-  const t = derive(g.reduce((a,r) => (addTo(a,r), a), zero()));
-  const foot = g.length ? `<tfoot><tr><td class="d" colspan="${L.dims.length}">總計</td>${METRICS.map(x => `<td>${x.f(t[x.k])}</td>`).join('')}</tr></tfoot>` : '';
-  $('tbl').innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}`;
+/* ROAS 拆解：ROAS = AOV × CVR × CTR ÷ CPM × 1000，用對數變化分配各因子貢獻 */
+function roasDrivers(c, p) {
+  const f = [
+    { k: 'aov', label: '客單價', dir: 1 }, { k: 'cvr', label: '轉換率', dir: 1 },
+    { k: 'ctr', label: '點擊率', dir: 1 }, { k: 'cpm', label: 'CPM', dir: -1 },
+  ];
+  if (f.some(x => !c[x.k] || !p[x.k]) || !c.roas || !p.roas) return null;
+  return f.map(x => ({ ...x, contrib: x.dir * Math.log(c[x.k] / p[x.k]), change: c[x.k] / p[x.k] - 1 }))
+    .sort((a, b) => Math.abs(b.contrib) - Math.abs(a.contrib));
 }
-let lastRows = [];
 
-function sync(){
-  document.querySelectorAll('#rangeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r===st.range));
-  document.querySelectorAll('#lineSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m===st.line));
-  $('custom').classList.toggle('on', st.range==='custom');
-}
-function stamp(){
-  $('upd').textContent = DATA.length ? lastDate() : '—';
-  $('foot').textContent = `頁面載入於 ${FETCHED}，資料每日 09:00 與 18:00 自動更新。購買、加購、註冊依各廣告的歸因設定計算（多為點擊後 7 天＋瀏覽後 1 天），與廣告管理員「預設」歸因一致。`;
-}
-function notice(html, err){ const n = $('notice'); n.innerHTML = html; n.className = 'on' + (err?' err':''); }
-
-// ---- 讀取同一個網站上的 data.csv ----
-function parseCsv(text){
-  const out = []; let row = [], f = '', q = false;
-  for (let i = 0; i < text.length; i++){
-    const c = text[i];
-    if (q){ if (c==='"'){ if (text[i+1]==='"'){ f += '"'; i++; } else q = false; } else f += c; }
-    else if (c==='"') q = true;
-    else if (c===','){ row.push(f); f = ''; }
-    else if (c==='\n' || c==='\r'){ if (c==='\r' && text[i+1]==='\n') i++; row.push(f); out.push(row); row = []; f = ''; }
-    else f += c;
+function buildInsights(from, to, p, t, tp) {
+  const out = [];
+  const target = CONFIG.targetRoas, be = breakEvenRoas();
+  if (t.roas !== null && t.spend > 0) {
+    if (target && t.roas >= target) out.push({ tone: 'good', title: `ROAS ${fmtRoas(t.roas)}，達成目標 ${fmtRoas(target)}`, body: '可檢視高 ROAS 活動是否還有預算放大空間。' });
+    else if (be && t.roas < be) out.push({ tone: 'bad', title: `ROAS ${fmtRoas(t.roas)} 低於損益兩平 ${fmtRoas(be)}`, body: '以目前毛利計算，廣告在虧錢；優先處理下方的低效活動。' });
+    else if (target) out.push({ tone: 'watch', title: `ROAS ${fmtRoas(t.roas)}，距目標 ${fmtRoas(target)} 還差 ${((1 - t.roas / target) * 100).toFixed(0)}%`, body: '仍高於損益兩平，但需要找出拖累的環節。' });
   }
-  if (f || row.length){ row.push(f); out.push(row); }
-  return out.filter(r => r.length > 1);
+  if (tp) {
+    const d = roasDrivers(t, tp);
+    if (d && Math.abs(Math.log(t.roas / tp.roas)) > 0.05) {
+      const up = t.roas > tp.roas;
+      const main = d[0];
+      const pct = v => `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
+      out.push({ tone: up ? 'good' : 'bad', title: `ROAS 較上期${up ? '提升' : '下滑'} ${Math.abs((t.roas / tp.roas - 1) * 100).toFixed(1)}%，主因是${main.label}（${pct(main.change)}）`,
+        body: '拆解：' + d.map(x => `${x.label} ${pct(x.change)}`).join('、') + '。' });
+    }
+    const cpaD = tp.cpa && t.cpa ? t.cpa / tp.cpa - 1 : null;
+    if (cpaD !== null && cpaD > 0.2) out.push({ tone: 'watch', title: `CPA 上升 ${(cpaD * 100).toFixed(0)}%（${fmtMoney(tp.cpa)} → ${fmtMoney(t.cpa)}）`, body: '取得每筆訂單的成本明顯變貴，留意素材疲乏或競價壓力。' });
+  }
+  if (t.freq && t.freq > 3) out.push({ tone: 'watch', title: `平均頻率 ${fmtFreq(t.freq)}`, body: '同一人看到廣告次數偏高，可能出現素材疲乏，考慮擴大受眾或輪替素材。' });
+
+  // 活動層級：放大候選與失血名單（不受目前層級影響）
+  const camp = groupBy(DATA.filter(r => r.level === 'Campaign' && platformMatch(r) && inRange(r, from, to)), 'Campaign');
+  const total = camp.reduce((s, c) => s + c.spend, 0);
+  if (total > 0) {
+    const big = camp.filter(c => c.spend / total >= CONFIG.minSpendShareForInsight);
+    const ref = target || be;
+    const winners = big.filter(c => ref && c.roas !== null && c.roas >= ref * 1.2).sort((a, b) => b.roas - a.roas).slice(0, 2);
+    const losers = big.filter(c => be && (c.roas === null || c.roas < be)).sort((a, b) => b.spend - a.spend).slice(0, 2);
+    const zero = camp.filter(c => c.conv === 0 && t.cpa && c.spend > t.cpa);
+    winners.forEach(c => out.push({ tone: 'good', title: `放大候選：${c.campaign}`, body: `ROAS ${fmtRoas(c.roas)}，花費佔 ${(c.spend / total * 100).toFixed(0)}%。` }));
+    losers.forEach(c => out.push({ tone: 'bad', title: `低於損益兩平：${c.campaign}`, body: `ROAS ${fmtRoas(c.roas)}，花費 ${fmtMoney(c.spend)}（佔 ${(c.spend / total * 100).toFixed(0)}%）。` }));
+    if (zero.length) out.push({ tone: 'watch', title: `${zero.length} 個活動花費超過平均 CPA 卻沒有購買`, body: zero.slice(0, 3).map(c => `${c.campaign}（${fmtMoney(c.spend)}）`).join('、') + (zero.length > 3 ? ' 等' : '') + '。' });
+  }
+  // 優化目標不是購買的活動：改用每次成果成本評估
+  if (total > 0) {
+    const other = camp.filter(c => c.rtype && !/購買|purchase/i.test(c.rtype));
+    if (other.length) out.push({ tone: 'info', title: `${other.length} 個活動不是以購買為優化目標，請用每次成果成本評估`,
+      body: other.sort((a, b) => b.spend - a.spend).map(c => `${shortName(c.campaign)}：${c.rtype} ${fmtConv(c.res)}，每次 ${fmtMoney(c.cpr, 1)}`).join('；') + '。' });
+  }
+  // 平台效率落差
+  if (state.platform === 'all' && PLATFORMS.length > 1) {
+    const rows = DATA.filter(r => r.level === 'Account' && inRange(r, from, to));
+    const per = PLATFORMS.map(pf => ({ pf, ...sumRows(rows.filter(r => r.platform === pf)) })).filter(x => x.spend > 0);
+    const tS = per.reduce((s, x) => s + x.spend, 0), tV = per.reduce((s, x) => s + x.val, 0);
+    per.forEach(x => {
+      const gap = (tV ? x.val / tV : 0) - x.spend / tS;
+      if (gap < -0.1) out.push({ tone: 'info', title: `${x.pf.replace(' Ads', '')} 花費佔 ${(x.spend / tS * 100).toFixed(0)}%、營收只佔 ${(x.val / tV * 100).toFixed(0)}%`, body: '平台回報的轉換有各自歸因口徑，調整預算前建議對照 GA4 或後台訂單。' });
+    });
+  }
+  if (!out.length) out.push({ tone: 'info', title: '此區間沒有明顯異常', body: '主要指標與上期相近，可維持目前配置。' });
+  return out;
 }
-async function load(){
-  const b = $('refresh'); b.disabled = true; b.textContent = '載入中…';
+function renderInsights(from, to, p, t, tp) {
+  document.getElementById('insights').innerHTML = buildInsights(from, to, p, t, tp)
+    .map(i => `<div class="ins ${i.tone}"><div class="dot"></div><div><b>${esc(i.title)}</b><span>${esc(i.body)}</span></div></div>`).join('');
+  const n = document.getElementById('analystNotes');
+  n.classList.toggle('hidden', !CONFIG.analystNotes.trim());
+  n.textContent = CONFIG.analystNotes.trim();
+}
+
+const defaultSort = level => level === 'Account' ? { key: 'date', dir: 'desc' } : { key: 'spend', dir: 'desc' };
+function sortRows(rows) {
+  const { key, dir } = state.sort, m = dir === 'asc' ? 1 : -1;
+  return rows.sort((a, b) => {
+    const va = a[key], vb = b[key], na = va == null, nb = vb == null;
+    if (na && nb) return 0; if (na) return 1; if (nb) return -1;
+    return typeof va === 'string' ? va.localeCompare(vb, 'zh-Hant') * m : (va - vb) * m;
+  });
+}
+let lastTableRows = [];
+function roasClass(v) {
+  const be = breakEvenRoas(), tg = CONFIG.targetRoas;
+  if (v == null) return '';
+  if (tg && v >= tg) return 'roas-good';
+  if (be && v < be) return 'roas-bad';
+  return 'roas-mid';
+}
+function renderTable(rows) {
+  const level = state.level, dims = DIMS[level], M = metricsFor(level);
+  if (!state.sort) state.sort = defaultSort(level);
+  let g = groupBy(rows, level);
+  const q = state.search.trim().toLowerCase();
+  if (q) g = g.filter(x => dims.some(d => String(x[d.key]).toLowerCase().includes(q)));
+  sortRows(g); lastTableRows = g;
+  const lbl = LEVELS.find(l => l.id === level).label;
+  document.getElementById('tableTitle').textContent = `${lbl}明細`;
+  const hints = { Account: '每日各平台成效', Campaign: '依廣告活動彙總所選區間', AdGroup: '依廣告群組彙總所選區間', Ad: '同名廣告已跨廣告群組加總' };
+  document.getElementById('tableHint').textContent = `${hints[level]}，共 ${g.length.toLocaleString('zh-TW')} 列${CONFIG.targetRoas || breakEvenRoas() ? '；ROAS 綠色＝達標、紅色＝低於損益兩平' : ''}`;
+  const aria = k => state.sort.key === k ? `aria-sort="${state.sort.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
+  const ind = k => state.sort.key === k ? (state.sort.dir === 'asc' ? '▲' : '▼') : '↕';
+  const head = [...dims.map(d => `<th class="dim" ${aria(d.key)}><button type="button" class="sort-btn" data-sort="${d.key}">${d.label}<span class="sort-ind">${ind(d.key)}</span></button></th>`),
+    ...M.map(m => `<th ${aria(m.key)}><button type="button" class="sort-btn" data-sort="${m.key}">${m.label}<span class="sort-ind">${ind(m.key)}</span></button></th>`)].join('');
+  const cell = (x, d) => {
+    const v = x[d.key];
+    if (d.key === 'platform') return `<span class="pf" style="--pf:var(${pfVar(v)})">${esc(String(v).replace(' Ads', ''))}</span>`;
+    if (d.key === 'ad' && x._groups && x._groups.size > 1) return `${esc(v)} <span class="muted" style="font-size:12px">（${x._groups.size} 個群組）</span>`;
+    return esc(v);
+  };
+  const vis = g.slice(0, state.limit);
+  const body = vis.length ? vis.map(x => `<tr>${dims.map((d, i) => `<td class="dim" ${i === 0 ? 'style="font-weight:600"' : ''} title="${esc(x[d.key])}">${cell(x, d)}</td>`).join('')}${
+    M.map(m => `<td class="${m.key === 'roas' ? roasClass(x.roas) : ''}" ${m.text ? 'style="text-align:left"' : ''}>${m.fmt(x[m.key])}</td>`).join('')}</tr>`).join('')
+    : `<tr><td class="dim" colspan="${dims.length + M.length}" style="position:static;text-align:center;padding:40px">此區間沒有${lbl}資料，請改選較長的日期區間或切換渠道</td></tr>`;
+  const tot = derive(g.reduce((t, x) => { addTo(t, x); return t; }, emptyTotals()));
+  const types = new Set(g.map(x => x.rtype).filter(Boolean));
+  if (types.size > 1) { tot.res = null; tot.cpr = null; tot.rtype = '混合'; } else tot.rtype = [...types][0] || '';
+  const foot = g.length ? `<tfoot><tr><td class="dim" colspan="${dims.length}">總計</td>${M.map(m => `<td ${m.text ? 'style="text-align:left"' : ''}>${m.fmt(tot[m.key])}</td>`).join('')}</tr></tfoot>` : '';
+  document.getElementById('dataTable').innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}`;
+  document.getElementById('tableMore').classList.toggle('hidden', g.length <= state.limit);
+  document.getElementById('moreBtn').textContent = `顯示更多（還有 ${(g.length - state.limit).toLocaleString('zh-TW')} 列）`;
+}
+function exportCsv() {
+  const { from, to } = getRange();
+  const rows = lastTableRows.map(x => {
+    const o = {}; DIMS[state.level].forEach(d => { o[d.label] = x[d.key]; });
+    metricsFor(state.level).forEach(m => { const v = x[m.key]; o[m.label] = v == null ? '' : m.text ? v : Math.round(v * 10000) / 10000; });
+    return o;
+  });
+  const blob = new Blob(['﻿' + Papa.unparse(rows)], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ads_${state.level}_${from}_${to}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* =========================================================================
+   UI 與啟動
+   ========================================================================= */
+function renderPlatformSeg() {
+  document.getElementById('platformSeg').classList.toggle('hidden', PLATFORMS.length < 2);
+  document.getElementById('platformSeg').innerHTML = [['all', '全部綜合'], ...PLATFORMS.map(p => [p, p])]
+    .map(([v, l]) => `<button type="button" data-platform="${esc(v)}">${esc(l)}</button>`).join('');
+}
+function syncControls() {
+  document.querySelectorAll('#rangeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.range === state.range));
+  document.querySelectorAll('#platformSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.platform === state.platform));
+  document.getElementById('customRange').classList.toggle('hidden', state.range !== 'custom');
+}
+function showNotice(html, tone) { const n = document.getElementById('notice'); n.innerHTML = html; n.className = 'notice' + (tone === 'error' ? ' error' : ''); }
+const hideNotice = () => { document.getElementById('notice').className = 'hidden'; };
+
+async function boot() {
+  const btn = document.getElementById('refreshBtn'); btn.disabled = true; btn.textContent = '載入中…';
   try {
-    const res = await fetch('data.csv?_=' + Date.now(), {cache:'no-store'});
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const [head, ...rows] = parseCsv(await res.text());
-    const ix = Object.fromEntries(head.map((h,i) => [h.trim(), i]));
-    const n = (r,k) => parseFloat(r[ix[k]]) || 0;
-    DATA = rows.map(r => ({date:r[ix.date], camp:r[ix.campaign], set:r[ix.adset], ad:r[ix.ad], spend:n(r,'spend'), imp:n(r,'impressions'), clk:n(r,'outbound_clicks'),
-      atc:n(r,'add_to_cart'), reg:n(r,'registrations'), conv:n(r,'purchases'), val:n(r,'purchase_value')})).filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date||''));
-    $('notice').className = '';
-  } catch (err){
-    notice(`<b>無法載入資料。</b>${esc(err.message || err)}，請稍後按「重新整理」再試一次。`, true);
-  } finally {
-    const d = new Date(); FETCHED = `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    b.disabled = false; b.textContent = '重新整理'; stamp(); render();
+    DATA = await loadData();
+    const dates = DATA.map(r => r.date).sort();
+    MAX_DATE = dates[dates.length - 1] || null;
+    const order = ['Meta Ads', 'Google Ads'];
+    PLATFORMS = [...new Set(DATA.map(r => r.platform))].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    renderPlatformSeg();
+    const now = new Date();
+    document.getElementById('updatedAt').textContent = MAX_DATE || '—';
+    document.getElementById('footer').textContent = `頁面載入於 ${ymd(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}${CONFIG.updateNote ? '，' + CONFIG.updateNote : ''}`;
+    const fi = document.getElementById('fromInput'), ti = document.getElementById('toInput');
+    if (dates.length) { fi.min = ti.min = dates[0]; fi.max = ti.max = MAX_DATE; }
+    if (IS_DEMO) showNotice('目前顯示的是<b>示範資料</b>。請在 <code>CONFIG.csvUrls</code> 填入 Google Sheets「發布到網路」的 CSV 網址，或把 CSV 貼進 <code>#inlineCsv</code>。');
+    else if (!DATA.length) showNotice('CSV 已讀取，但沒有可辨識的資料列。請確認欄位名稱包含 Date、Platform、Level 等。', 'error');
+    else hideNotice();
+    syncControls(); render();
+  } catch (err) {
+    console.error(err);
+    showNotice(`<b>無法載入資料。</b>${esc(err.message)}<br><span class="muted">請確認試算表已透過「檔案 → 共用 → 發布到網路」以 CSV 格式發布。</span>`, 'error');
+  } finally { btn.disabled = false; btn.textContent = '重新整理'; }
+}
+
+document.getElementById('brandName').textContent = CONFIG.brandName;
+document.getElementById('brandSub').textContent = CONFIG.subtitle;
+document.title = `${CONFIG.brandName}｜${CONFIG.subtitle}`;
+
+document.getElementById('rangeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-range]'); if (!b) return;
+  if (b.dataset.range === 'custom' && state.range !== 'custom') {
+    const cur = getRange(); state.customFrom = cur.from; state.customTo = cur.to;
+    document.getElementById('fromInput').value = cur.from; document.getElementById('toInput').value = cur.to;
   }
-}
-
-// ---- 事件 ----
-$('rangeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.r==='custom' && st.range!=='custom'){ const r = range(); st.from = r.from; st.to = r.to; $('from').value = r.from; $('to').value = r.to; }
-  st.range = b.dataset.r; sync(); render(); });
-['from','to'].forEach(id => $(id).addEventListener('change', () => { st.from = $('from').value || null; st.to = $('to').value || null; render(); }));
-$('lineSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.line = b.dataset.m; sync(); const {from,to} = range(); drawTrend(DATA.filter(r => inR(r,from,to)), from, to); });
-$('levels').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.l===st.level) return; st.level = b.dataset.l; st.sort = null; st.q = ''; $('q').value = ''; render(); });
-$('tbl').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; const k = b.dataset.s;
-  st.sort = st.sort.k===k ? {k, d:st.sort.d==='asc'?'desc':'asc'} : {k, d: lv().dims.some(x => x.k===k) && k!=='date' ? 'asc' : 'desc'};
-  const {from,to} = range(); drawTable(DATA.filter(r => inR(r,from,to))); });
-let qt; $('q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; const {from,to} = range(); drawTable(DATA.filter(r => inR(r,from,to))); }, 150); });
-$('copy').addEventListener('click', async () => {
-  const L = lv(), cols = [...L.dims.map(x => x.l), ...METRICS.map(x => x.l)];
-  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v;
-  const lines = [cols.join(','), ...lastRows.map(r => [...L.dims.map(x => q(String(r[x.k]))), ...METRICS.map(x => r[x.k]==null ? '' : Math.round(r[x.k]*10000)/10000)].join(','))];
-  try { await navigator.clipboard.writeText(lines.join('\n')); $('copy').textContent = '已複製'; } catch { $('copy').textContent = '無法複製'; }
-  setTimeout(() => $('copy').textContent = '複製 CSV', 1500);
+  state.range = b.dataset.range; state.limit = CONFIG.pageSize; syncControls(); render();
 });
-$('refresh').addEventListener('click', load);
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
-new MutationObserver(render).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
-$('from').min = $('to').min = START; $('from').max = $('to').max = today();
-
-sync(); stamp(); render(); load();
-}
+['fromInput', 'toInput'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+  state.customFrom = document.getElementById('fromInput').value || null;
+  state.customTo = document.getElementById('toInput').value || null; render();
+}));
+document.getElementById('platformSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-platform]'); if (!b) return;
+  state.platform = b.dataset.platform; state.limit = CONFIG.pageSize; syncControls(); render();
+});
+document.getElementById('levelTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-level]'); if (!b || b.dataset.level === state.level) return;
+  state.level = b.dataset.level; state.sort = defaultSort(state.level); state.search = ''; state.limit = CONFIG.pageSize;
+  document.getElementById('searchInput').value = ''; render();
+});
+const rerenderTable = () => { const { from, to } = getRange(); renderTable(DATA.filter(r => r.level === state.level && platformMatch(r) && inRange(r, from, to))); };
+document.getElementById('dataTable').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sort]'); if (!b) return;
+  const key = b.dataset.sort, isDim = DIMS[state.level].some(d => d.key === key);
+  state.sort = state.sort.key === key ? { key, dir: state.sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: isDim && key !== 'date' ? 'asc' : 'desc' };
+  rerenderTable();
+});
+let searchTimer;
+document.getElementById('searchInput').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.search = e.target.value; state.limit = CONFIG.pageSize; rerenderTable(); }, 150);
+});
+document.getElementById('moreBtn').addEventListener('click', () => { state.limit += CONFIG.pageSize; rerenderTable(); });
+document.getElementById('exportBtn').addEventListener('click', exportCsv);
+/* 複製表格（TSV，可直接貼到 Excel / Google Sheets；在不允許下載的環境中作為替代） */
+document.getElementById('copyBtn').addEventListener('click', async e => {
+  const dims = DIMS[state.level];
+  const M = metricsFor(state.level);
+  const lines = [[...dims.map(d => d.label), ...M.map(m => m.label)].join('\t'),
+    ...lastTableRows.map(x => [...dims.map(d => x[d.key]), ...M.map(m => x[m.key] == null ? '' : m.text ? x[m.key] : Math.round(x[m.key] * 10000) / 10000)].join('\t'))];
+  try { await navigator.clipboard.writeText(lines.join('\n')); e.target.textContent = '已複製'; }
+  catch { e.target.textContent = '無法複製'; }
+  setTimeout(() => { e.target.textContent = '複製表格'; }, 1500);
+});
+document.getElementById('refreshBtn').addEventListener('click', boot);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (DATA.length) render(); });
+new MutationObserver(() => { if (DATA.length) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+boot();
 </script>
 </body>
 </html>

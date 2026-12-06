@@ -1,26 +1,28 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-SMMR 儀表板資料更新：把 Meta Ads 連接器抓到的廣告層級每日數據合併進 data.csv，
-驗證後 commit 並 push 到 GitHub（GitHub Pages 會自動重新發布）。
+SMMR 儀表板資料更新：把 Meta Ads 連接器抓到的四個層級每日數據合併進 data.csv，
+逐日核對後 commit 並 push 到 GitHub（GitHub Pages 會自動重新發布）。
+
+data.csv 欄位（與儀表板模板相同）：
+  Date,Platform,Level,Campaign_Name,AdGroup_Name,Ad_Name,Spend,Impressions,Reach,Clicks,
+  Landing_Page_Views,Add_To_Cart,Initiate_Checkout,Conversions,Conversion_Value,Result_Type,Results
 
 用法（由 Claude 排程任務呼叫）：
   python -X utf8 update.py --since 2026-11-30 --until 2026-12-06 \
-      --raw <連接器結果檔> [--raw <另一個檔>] \
-      --account incoming/account.json [--push]
+      --in account=incoming/account.json --in campaign=incoming/campaign.json \
+      --in adset=incoming/adset.json --in ad=<結果檔> [--in ad=<下一頁>] [--push]
 
-  --raw      ads_get_ad_entities（level=ad, time_increment=1）的原始輸出檔，
-             內容是 {"ad_entities": "<JSON 字串>", ...}；結果太大被存成檔案時直接給路徑。
-  --ads      或者：精簡格式 JSON 陣列，每列
-             [date, campaign, adset, ad, spend, impressions, outbound_clicks,
-              add_to_cart, registrations, purchases, purchase_value]
-  --account  同期間帳戶層級每日合計，每列
-             [date, spend, impressions, outbound_clicks, add_to_cart,
-              registrations, purchases, purchase_value]，用來核對廣告層級加總。
-  --push     驗證通過後 git commit + push；沒加只寫檔不推送。
+  每個 --in 是「層級=檔案」，層級為 account / campaign / adset / ad，同一層級可給多個檔（分頁）。
+  檔案內容可以是：
+    - ads_get_ad_entities 的原始輸出 {"ad_entities": "<JSON 字串>", ...}（結果太大被存成檔案時直接給路徑）
+    - 或 ad_entities 解開後的陣列（每列是工具回傳的物件，欄位名稱照抄）
+  需要的欄位：date_start, name, campaign_name, adset_name, amount_spent, impressions, reach,
+  link_click, landing_page_view, omni_add_to_cart, omni_initiated_checkout, omni_purchase,
+  omni_purchase_values, results（帳戶層級不需要 results 與名稱）。
 
-驗證不過（任一天的花費、曝光、加購、購買與帳戶層級對不上）就不寫檔、不推送，
-結束碼為 1。
+四個層級都要給。每個層級逐日加總都要和帳戶層級對得上（花費、曝光、點擊、到達頁面、加購、
+結帳、購買、購買價值），否則不寫檔、不推送，結束碼 1。
 """
 import argparse
 import csv
@@ -32,45 +34,84 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data.csv")
-HEAD = ["date", "campaign", "adset", "ad", "spend", "impressions", "outbound_clicks",
-        "add_to_cart", "registrations", "purchases", "purchase_value"]
-# 帳戶層級核對：欄位 → 容許誤差
-CHECK = {"spend": 2, "impressions": 0, "outbound_clicks": 0, "add_to_cart": 0,
-         "purchases": 0, "purchase_value": 2}
+HEAD = ["Date", "Platform", "Level", "Campaign_Name", "AdGroup_Name", "Ad_Name", "Spend", "Impressions",
+        "Reach", "Clicks", "Landing_Page_Views", "Add_To_Cart", "Initiate_Checkout", "Conversions",
+        "Conversion_Value", "Result_Type", "Results"]
+LEVEL_NAME = {"account": "Account", "campaign": "Campaign", "adset": "AdGroup", "ad": "Ad"}
+# 欄位 → 連接器欄位
+SRC = {"Spend": "amount_spent", "Impressions": "impressions", "Reach": "reach", "Clicks": "link_click",
+       "Landing_Page_Views": "landing_page_view", "Add_To_Cart": "omni_add_to_cart",
+       "Initiate_Checkout": "omni_initiated_checkout", "Conversions": "omni_purchase",
+       "Conversion_Value": "omni_purchase_values"}
+# 核對欄位 → (絕對容許, 相對容許)。廣告層級偶有已刪除廣告造成的小差距，所以計數類給一點彈性；購買必須完全一致。
+CHECK = {"Spend": (2, 0.005), "Impressions": (5, 0.005), "Clicks": (3, 0.01), "Landing_Page_Views": (3, 0.01),
+         "Add_To_Cart": (0, 0), "Initiate_Checkout": (0, 0), "Conversions": (0, 0), "Conversion_Value": (2, 0)}
+RESULT_TYPE = {"purchase": "購買", "add_to_cart": "加入購物車", "view_content": "瀏覽內容",
+               "initiate_checkout": "開始結帳", "complete_registration": "完成註冊", "lead": "潛在顧客",
+               "link_click": "連結點擊", "landing_page_view": "到達頁面瀏覽", "reach": "觸及",
+               "impressions": "曝光", "post_engagement": "貼文互動", "thruplay": "ThruPlay"}
 
 
 def num(x):
-    if x is None or x == "":
-        return 0
     if isinstance(x, dict):
         x = x.get("value")
-    f = float(x)
+    if x is None or x == "":
+        return 0
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return 0  # 例如 "Not available"
     return int(f) if f == int(f) else round(f, 2)
 
 
-def from_raw(path):
+def results(e):
+    r = e.get("results")
+    if not isinstance(r, dict):
+        return "", 0
+    ind = str(r.get("indicator") or "")
+    key = ind.split(":")[-1].split(".")[-1].replace("fb_pixel_", "").replace("omni_", "")
+    label = RESULT_TYPE.get(key, key)
+    if "values" in r:
+        vals = r["values"] or []
+        v = next((x.get("value") for x in vals if "default" in (x.get("attribution_windows") or [])), None)
+        if v is None and vals:
+            v = vals[0].get("value")
+        return label, num(v)
+    return label, num(r.get("value"))
+
+
+def load(path):
     with open(path, encoding="utf-8-sig") as f:
         doc = json.load(f)
-    ents = doc.get("ad_entities", doc) if isinstance(doc, dict) else doc
-    if isinstance(ents, str):
-        ents = json.loads(ents)
-    out = []
-    for e in ents:
-        out.append([e["date_start"], e.get("campaign_name") or "(未命名)", e.get("adset_name") or "(未命名)",
-                    e.get("name") or "(未命名)", num(e.get("amount_spent")), num(e.get("impressions")),
-                    num(e.get("outbound_clicks")), num(e.get("omni_add_to_cart")),
-                    num(e.get("omni_complete_registration")), num(e.get("omni_purchase")),
-                    num(e.get("omni_purchase_values"))])
-    return out
+    if isinstance(doc, dict):
+        doc = doc.get("ad_entities", [])
+    if isinstance(doc, str):
+        doc = json.loads(doc)
+    return doc
+
+
+def to_row(level, e):
+    L = LEVEL_NAME[level]
+    nm = lambda v: (str(v).strip() if v else "") or "(未命名)"
+    camp = "All" if level == "account" else nm(e.get("name") if level == "campaign" else e.get("campaign_name"))
+    adg = nm(e.get("name") if level == "adset" else e.get("adset_name")) if level in ("adset", "ad") else "All"
+    ad = nm(e.get("name")) if level == "ad" else "All"
+    rt, rv = ("", 0) if level == "account" else results(e)
+    row = {"Date": e["date_start"], "Platform": "Meta Ads", "Level": L, "Campaign_Name": camp,
+           "AdGroup_Name": adg, "Ad_Name": ad, "Result_Type": rt, "Results": rv}
+    for k, s in SRC.items():
+        row[k] = num(e.get(s))
+    return row
 
 
 def read_csv():
     if not os.path.exists(DATA):
         return []
     with open(DATA, encoding="utf-8", newline="") as f:
-        r = csv.reader(f)
-        next(r, None)
-        return [[row[0], row[1], row[2], row[3]] + [num(v) for v in row[4:]] for row in r if row]
+        r = csv.DictReader(f)
+        if r.fieldnames != HEAD:  # 舊格式直接捨棄，由本次資料重建
+            return []
+        return list(r)
 
 
 def fail(msg):
@@ -82,53 +123,51 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", required=True)
     ap.add_argument("--until", required=True)
-    ap.add_argument("--raw", action="append", default=[])
-    ap.add_argument("--ads")
-    ap.add_argument("--account", required=True)
+    ap.add_argument("--in", dest="inputs", action="append", default=[], metavar="LEVEL=PATH")
     ap.add_argument("--push", action="store_true")
     a = ap.parse_args()
-
     for d in (a.since, a.until):
         datetime.strptime(d, "%Y-%m-%d")
-    new = []
-    for p in a.raw:
-        new += from_raw(p)
-    if a.ads:
-        with open(a.ads, encoding="utf-8-sig") as f:
-            new += [[r[0], r[1], r[2], r[3]] + [num(v) for v in r[4:]] for r in json.load(f)]
-    if not new and not a.raw and not a.ads:
-        fail("沒有給 --raw 或 --ads")
-    new = [r for r in new if a.since <= r[0] <= a.until and any(r[4:])]
 
-    with open(a.account, encoding="utf-8-sig") as f:
-        acct = {r[0]: dict(zip(HEAD[4:], [num(v) for v in r[1:]])) for r in json.load(f)}
+    rows = {k: [] for k in LEVEL_NAME}
+    for spec in a.inputs:
+        lv, _, path = spec.partition("=")
+        if lv not in LEVEL_NAME or not path:
+            fail(f"--in 格式錯誤：{spec}（應為 account|campaign|adset|ad=檔案）")
+        rows[lv] += [to_row(lv, e) for e in load(path)]
+    missing = [k for k in LEVEL_NAME if not rows[k]]
+    if missing:
+        fail("缺少層級資料：" + "、".join(missing))
+    for lv in rows:
+        rows[lv] = [r for r in rows[lv] if a.since <= r["Date"] <= a.until
+                    and (lv == "account" or any(r[k] for k in SRC))]
 
-    # 逐日核對廣告層級加總 vs 帳戶層級
+    acct = {r["Date"]: r for r in rows["account"]}
     bad = []
-    days = sorted(set(acct) | {r[0] for r in new})
-    for d in days:
-        if not (a.since <= d <= a.until):
-            continue
-        s = {k: 0 for k in HEAD[4:]}
-        for r in new:
-            if r[0] == d:
-                for k, v in zip(HEAD[4:], r[4:]):
-                    s[k] += v
-        ref = acct.get(d, {k: 0 for k in HEAD[4:]})
-        for k, tol in CHECK.items():
-            if abs(s[k] - ref.get(k, 0)) > tol:
-                bad.append(f"{d} {k}：廣告加總 {s[k]} ≠ 帳戶 {ref.get(k, 0)}")
+    for lv in ("campaign", "adset", "ad"):
+        for d in sorted(acct):
+            ref = acct[d]
+            for k, (abs_tol, rel_tol) in CHECK.items():
+                s = sum(r[k] for r in rows[lv] if r["Date"] == d)
+                if abs(s - ref[k]) > max(abs_tol, abs(ref[k]) * rel_tol):
+                    bad.append(f"{d} {lv} {k}：加總 {s} ≠ 帳戶 {ref[k]}")
+        extra = sorted({r["Date"] for r in rows[lv]} - set(acct))
+        if extra:
+            bad.append(f"{lv} 有帳戶層級沒有的日期：{', '.join(extra)}")
     if bad:
         fail("核對不符，未寫入：\n  " + "\n  ".join(bad))
 
-    old = [r for r in read_csv() if not (a.since <= r[0] <= a.until)]
-    rows = sorted(old + new)
+    new = [r for lv in LEVEL_NAME for r in rows[lv]]
+    old = [r for r in read_csv() if not (a.since <= r["Date"] <= a.until)]
+    order = {v: i for i, v in enumerate(LEVEL_NAME.values())}
+    allrows = sorted(old + new, key=lambda r: (order[r["Level"]], r["Date"], r["Campaign_Name"], r["AdGroup_Name"], r["Ad_Name"]))
     with open(DATA, "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(HEAD)
-        w.writerows(rows)
-    spend = sum(r[4] for r in new)
-    print(f"✔ 已更新 {a.since}～{a.until}：{len(new)} 列，花費 {spend:,.0f}；data.csv 共 {len(rows)} 列")
+        w = csv.DictWriter(f, fieldnames=HEAD, lineterminator="\n")
+        w.writeheader()
+        w.writerows(allrows)
+    t = {k: sum(r[k] for r in rows["account"]) for k in ("Spend", "Conversions", "Add_To_Cart")}
+    print(f"✔ 已更新 {a.since}～{a.until}：花費 {t['Spend']:,.0f}、購買 {t['Conversions']}、加購 {t['Add_To_Cart']}；"
+          + "、".join(f"{LEVEL_NAME[k]} {len(v)} 列" for k, v in rows.items()) + f"；data.csv 共 {len(allrows)} 列")
 
     if a.push:
         def git(*args):
@@ -137,8 +176,7 @@ def main():
         if git("diff", "--cached", "--quiet").returncode == 0:
             print("✔ 數據沒有變動，不需推送")
             return
-        msg = f"更新數據 {a.since}～{a.until}"
-        c = git("commit", "-m", msg)
+        c = git("commit", "-m", f"更新數據 {a.since}～{a.until}")
         if c.returncode:
             fail("commit 失敗：" + (c.stderr or c.stdout))
         p = git("push")
