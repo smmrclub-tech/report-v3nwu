@@ -78,7 +78,7 @@
   .mark.be { opacity: .45; }
   .legend-line { font-size: 12px; color: var(--hero-muted); margin-top: 8px; }
 
-  .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .strip > div { padding: 16px 18px; }
   .strip > div + div { border-left: 1px solid var(--line); }
   .k-label { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -336,6 +336,7 @@ function derive(t) {
   t.aov = t.conv ? t.val / t.conv : null;
   t.freq = t.reach ? t.imp / t.reach : null;
   t.cpr = t.res ? t.spend / t.res : null;
+  t.cpatc = t.atc ? t.spend / t.atc : null;
   return t;
 }
 const emptyTotals = () => Object.fromEntries(BASE_KEYS.map(k => [k, 0]));
@@ -367,6 +368,8 @@ const METRICS = [
   { key: 'clk', label: '點擊', fmt: fmtInt },
   { key: 'ctr', label: 'CTR', fmt: fmtPct },
   { key: 'cpc', label: 'CPC', fmt: v => fmtMoney(v, 2) },
+  { key: 'atc', label: '購物車數', fmt: fmtInt },
+  { key: 'cpatc', label: '購物車成本', fmt: v => fmtMoney(v, 0) },
   { key: 'conv', label: '購買數', fmt: fmtConv },
   { key: 'cvr', label: 'CVR', fmt: fmtPct },
   { key: 'cpa', label: 'CPA', fmt: v => fmtMoney(v, 0) },
@@ -387,6 +390,7 @@ function metricsFor(level) {
 }
 /* better：數值變大是好事(up)或壞事(down)；rate：變化用百分點顯示 */
 const SECONDARY_KPIS = [
+  { key: 'atc', label: '購物車數', fmt: fmtInt, better: 'up' },
   { key: 'conv', label: '購買數', fmt: fmtConv, better: 'up' },
   { key: 'aov', label: '客單價 AOV', fmt: v => fmtMoney(v, 0), better: 'up' },
   { key: 'cpa', label: 'CPA', fmt: v => fmtMoney(v, 0), better: 'down' },
