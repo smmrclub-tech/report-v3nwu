@@ -222,6 +222,11 @@ def main():
         c = git("commit", "-m", f"更新數據 {a.since}～{a.until}")
         if c.returncode:
             fail("commit 失敗：" + (c.stderr or c.stdout))
+        # 先合併遠端（使用者可能在 GitHub 網頁改過 insights.md），避免 push 被拒
+        u = git("pull", "--rebase", "--quiet")
+        if u.returncode:
+            git("rebase", "--abort")
+            fail("pull 失敗：" + (u.stderr or u.stdout))
         p = git("push")
         if p.returncode:
             fail("push 失敗：" + (p.stderr or p.stdout))
