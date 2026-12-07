@@ -115,6 +115,7 @@
   .ins span { font-size: 13px; color: var(--muted); }
   .notes { margin-top: 12px; padding: 12px 14px; border-left: 3px solid var(--ink); background: var(--soft); border-radius: 0 12px 12px 0; font-size: 13px; white-space: pre-line; }
 
+  #wkEdit { font-size: 12px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; }
   .wk-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
   .wk-kpi { background: var(--soft); border-radius: 12px; padding: 10px 14px; }
   .wk-kpi small { display: block; font-size: 12px; color: var(--muted); }
@@ -239,70 +240,12 @@
 
   <div class="grid two">
     <section class="card pad">
-      <h2>重點洞察</h2>
-      <p class="sub">近 7 天（11/30–12/06）｜花費 $10,661、曝光 399,045、點擊 5,175、到達頁面 4,520。比率以到達頁面為分母；固定文字，不隨日期切換。</p>
-      <div class="wk-kpis">
-        <div class="wk-kpi"><small>點閱率（點擊 ÷ 曝光）</small><b>1.30%</b></div>
-        <div class="wk-kpi"><small>加車率（加車 ÷ 到達頁面）</small><b>1.19%</b><em>54 次</em></div>
-        <div class="wk-kpi"><small>開始結帳率（結帳 ÷ 到達頁面）</small><b>0.91%</b><em>41 次</em></div>
-        <div class="wk-kpi"><small>購買率（購買 ÷ 到達頁面）</small><b>0.02%</b><em>1 筆</em></div>
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2>重點洞察</h2>
+        <a class="btn hidden" id="wkEdit" href="https://github.com/smmrclub-tech/report-v3nwu/edit/main/insights.md" target="_blank" rel="noopener">編輯</a>
       </div>
-      <div class="wk-grid">
-        <div class="wk-box full">
-          <h3>銷售路徑</h3>
-          <ul>
-            <li>到達頁面 4,520 → 加車 54（1.19%）→ 結帳 41（佔加車 76%）→ 購買 1。主要流失在「沒加車」和「結帳後沒完成購買」。</li>
-            <li>購買僅 1 筆，樣本太小，暫以開始結帳率當參考；12/04 起加車明顯增加（3 天佔 81%）。</li>
-          </ul>
-        </div>
-        <div class="wk-box">
-          <h3>素材面</h3>
-          <ul>
-            <li><b>C4 下班去球場_倫敦綠</b>為主力：加車率 6.69%，貢獻 69% 加車，加車成本 $92（帳戶平均一半）。</li>
-            <li>C2、C3 加車率不到 1%；C1 情境照_紐約黃 沒有加車。倫敦綠整體優於紐約黃。</li>
-          </ul>
-        </div>
-        <div class="wk-box">
-          <h3>群組面</h3>
-          <ul>
-            <li><b>購車｜粉絲、相似_新客</b>貢獻 78% 加車，加車成本約 $100。</li>
-            <li>購車｜網球_新客 花 $850 沒有加車；瀏覽活動流量便宜但加車率僅 0.16%。</li>
-          </ul>
-        </div>
-        <div class="wk-box full">
-          <h3>年齡 &amp; 性別</h3>
-          <ul>
-            <li><b>25–34 歲</b>佔 65% 加車，效率最好；45–54 歲女性點閱率最高（2.53%）但沒有加車。</li>
-            <li>女性花費佔 60%，但男性加車率與結帳率較高，加車成本 $172（女性 $228）。</li>
-          </ul>
-        </div>
-        <div class="wk-box full todo">
-          <h3>優化建議</h3>
-          <div class="wk-todo">
-            <div>
-              <h4>素材</h4>
-              <ul>
-                <li>延伸 C4「下班去球場」情境做新素材，並補紐約黃版本測顏色。</li>
-                <li>C1 下架；C2、C3 改寫首圖與文案。</li>
-              </ul>
-            </div>
-            <div>
-              <h4>年齡性別受眾</h4>
-              <ul>
-                <li>25–34 歲維持主力；45–54 歲排除或改訴求測試。</li>
-                <li>新素材加入男性使用情境；更換網球興趣組合。</li>
-              </ul>
-            </div>
-            <div>
-              <h4>追蹤與網站結帳</h4>
-              <ul>
-                <li>先比對後台訂單，確認購買事件是否漏記。</li>
-                <li>若訂單也少，檢查運費揭露、強制註冊與手機結帳步驟。</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
+      <p class="sub" id="wkSub"></p>
+      <div id="wkBody"><p class="sub">載入中…</p></div>
     </section>
     <section class="card pad" id="funnelCard">
       <h2>購買漏斗</h2>
@@ -985,8 +928,50 @@ function buildInsights(from, to, p, t, tp) {
   if (!out.length) out.push({ tone: 'info', title: '此區間沒有明顯異常', body: '主要指標與上期相近，可維持目前配置。' });
   return out;
 }
-// 重點洞察改為固定的近 7 天文字（寫在 HTML），不再依規則自動產生
+// 重點洞察：讀 insights.md（可在 GitHub 直接編輯），不隨日期切換
 function renderInsights() {}
+function mdInline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+function parseInsights(md) {
+  md = md.replace(/<!--[\s\S]*?-->/g, '');
+  let sub = '', kpis = [], secs = [], sec = null, col = null;
+  for (const raw of md.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    let m;
+    if (line.startsWith('>')) { sub = line.slice(1).trim(); continue; }
+    if ((m = line.match(/^##(?!#)\s*(.+)$/))) {
+      const title = m[1].replace(/\s*\[半\]\s*$/, '').trim();
+      sec = title === '指標' ? { kpi: true } : { title, half: /\[半\]\s*$/.test(m[1]), items: [], cols: [] };
+      col = null; if (!sec.kpi) secs.push(sec); continue;
+    }
+    if ((m = line.match(/^###\s*(.+)$/)) && sec && !sec.kpi) { col = { title: m[1].trim(), items: [] }; sec.cols.push(col); continue; }
+    const item = line.replace(/^[-*]\s*/, '');
+    if (sec?.kpi) { const [label, value, note] = item.split('|').map(x => (x || '').trim()); kpis.push({ label, value, note }); continue; }
+    if (!sec) { sec = { title: '', items: [], cols: [] }; secs.push(sec); }
+    (col ? col.items : sec.items).push(item);
+  }
+  return { sub, kpis, secs };
+}
+async function loadInsights() {
+  const body = document.getElementById('wkBody');
+  document.getElementById('wkEdit').classList.toggle('hidden', !new URLSearchParams(location.search).has('edit'));
+  try {
+    const res = await fetch('insights.md?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const { sub, kpis, secs } = parseInsights(await res.text());
+    document.getElementById('wkSub').innerHTML = mdInline(sub);
+    const ul = items => items.length ? `<ul>${items.map(i => `<li>${mdInline(i)}</li>`).join('')}</ul>` : '';
+    body.innerHTML =
+      (kpis.length ? `<div class="wk-kpis">${kpis.map(k => `<div class="wk-kpi"><small>${mdInline(k.label)}</small><b>${mdInline(k.value)}</b>${k.note ? `<em>${mdInline(k.note)}</em>` : ''}</div>`).join('')}</div>` : '')
+      + `<div class="wk-grid">${secs.map(s => `<div class="wk-box${s.half ? '' : ' full'}${s.cols.length ? ' todo' : ''}">`
+        + (s.title ? `<h3>${mdInline(s.title)}</h3>` : '') + ul(s.items)
+        + (s.cols.length ? `<div class="wk-todo">${s.cols.map(c => `<div><h4>${mdInline(c.title)}</h4>${ul(c.items)}</div>`).join('')}</div>` : '')
+        + `</div>`).join('')}</div>`;
+  } catch (err) {
+    console.warn('重點洞察未載入', err);
+    body.innerHTML = '<p class="sub">重點洞察暫時無法載入。</p>';
+  }
+}
+loadInsights();
 
 const defaultSort = level => level === 'Account' ? { key: 'date', dir: 'desc' } : { key: 'spend', dir: 'desc' };
 function sortRows(rows) {
