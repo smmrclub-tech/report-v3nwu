@@ -116,6 +116,12 @@
   .notes { margin-top: 12px; padding: 12px 14px; border-left: 3px solid var(--ink); background: var(--soft); border-radius: 0 12px 12px 0; font-size: 13px; white-space: pre-line; }
 
   #wkEdit { font-size: 12px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; }
+  #funnelCard { display: flex; flex-direction: column; }
+  .wk-sum { margin-top: 20px; padding: 14px 16px; background: var(--soft); border-left: 3px solid var(--ink); border-radius: 0 12px 12px 0; flex: 1; }
+  .wk-sum h3 { margin: 0 0 8px; font-size: 14px; }
+  .wk-sum p { margin: 0 0 6px; font-size: 13px; line-height: 1.7; }
+  .wk-sum ul { margin: 0 0 6px; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+  .wk-sum .empty { color: var(--muted); }
   .wk-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
   .wk-kpi { background: var(--soft); border-radius: 12px; padding: 10px 14px; }
   .wk-kpi small { display: block; font-size: 12px; color: var(--muted); }
@@ -251,6 +257,7 @@
       <h2>購買漏斗</h2>
       <p class="sub" id="funnelHint">曝光到購買各階段的轉換率</p>
       <div class="funnel" id="funnel"></div>
+      <div class="wk-sum hidden" id="wkSummary"></div>
     </section>
   </div>
 
@@ -933,15 +940,17 @@ function renderInsights() {}
 function mdInline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
 function parseInsights(md) {
   md = md.replace(/<!--[\s\S]*?-->/g, '');
-  let sub = '', kpis = [], secs = [], sec = null, col = null;
+  let sub = '', kpis = [], secs = [], sec = null, col = null, summary = [];
   for (const raw of md.split(/\r?\n/)) {
     const line = raw.trim(); if (!line) continue;
     let m;
     if (line.startsWith('>')) { sub = line.slice(1).trim(); continue; }
     if ((m = line.match(/^##(?!#)\s*(.+)$/))) {
       const title = m[1].replace(/\s*\[半\]\s*$/, '').trim();
-      sec = title === '指標' ? { kpi: true } : { title, half: /\[半\]\s*$/.test(m[1]), items: [], cols: [] };
-      col = null; if (!sec.kpi) secs.push(sec); continue;
+      sec = title === '指標' ? { kpi: true } : title === '總結' ? { summary: true } : { title, half: /\[半\]\s*$/.test(m[1]), items: [], cols: [] };
+      col = null; if (!sec.kpi && !sec.summary) secs.push(sec); continue;
+    }
+    if (sec?.summary) { summary.push(line); continue;
     }
     if ((m = line.match(/^###\s*(.+)$/)) && sec && !sec.kpi) { col = { title: m[1].trim(), items: [] }; sec.cols.push(col); continue; }
     const item = line.replace(/^[-*]\s*/, '');
@@ -949,7 +958,19 @@ function parseInsights(md) {
     if (!sec) { sec = { title: '', items: [], cols: [] }; secs.push(sec); }
     (col ? col.items : sec.items).push(item);
   }
-  return { sub, kpis, secs };
+  return { sub, kpis, secs, summary };
+}
+function renderSummary(lines) {
+  const box = document.getElementById('wkSummary');
+  const editing = new URLSearchParams(location.search).has('edit');
+  if (!lines.length && !editing) { box.classList.add('hidden'); return; }
+  let html = '<h3>總結</h3>', list = [];
+  const flush = () => { if (list.length) { html += `<ul>${list.map(i => `<li>${mdInline(i)}</li>`).join('')}</ul>`; list = []; } };
+  lines.forEach(l => { if (/^[-*]\s/.test(l)) list.push(l.replace(/^[-*]\s*/, '')); else { flush(); html += `<p>${mdInline(l)}</p>`; } });
+  flush();
+  if (!lines.length) html += '<p class="empty">尚未填寫。到 insights.md 最下方的「## 總結」底下輸入文字即可（客戶看不到這行提示）。</p>';
+  box.innerHTML = html;
+  box.classList.remove('hidden');
 }
 async function loadInsights() {
   const body = document.getElementById('wkBody');
@@ -957,7 +978,8 @@ async function loadInsights() {
   try {
     const res = await fetch('insights.md?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
-    const { sub, kpis, secs } = parseInsights(await res.text());
+    const { sub, kpis, secs, summary } = parseInsights(await res.text());
+    renderSummary(summary);
     document.getElementById('wkSub').innerHTML = mdInline(sub);
     const ul = items => items.length ? `<ul>${items.map(i => `<li>${mdInline(i)}</li>`).join('')}</ul>` : '';
     body.innerHTML =
