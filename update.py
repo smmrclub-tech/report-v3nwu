@@ -20,6 +20,8 @@ data.csv 欄位（與儀表板模板相同）：
   需要的欄位：date_start, name, campaign_name, adset_name, amount_spent, impressions, reach,
   link_click, landing_page_view, omni_add_to_cart, omni_initiated_checkout, omni_purchase,
   omni_purchase_values, results（帳戶層級不需要 results 與名稱）。
+  另可加 --in demo=<檔>：帳戶層級 breakdowns ["age","gender"] 的每日數據（工具物件，或精簡陣列
+  [date, age, gender, 花費, 曝光, 觸及, 點擊, 到達頁面, 加購, 結帳, 購買, 購買價值]），逐日核對後寫入 demo.csv。
 
 四個層級都要給。每個層級逐日加總都要和帳戶層級對得上（花費、曝光、點擊、到達頁面、加購、
 結帳、購買、購買價值），否則不寫檔、不推送，結束碼 1。
@@ -34,9 +36,12 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data.csv")
+DEMO = os.path.join(HERE, "demo.csv")
 HEAD = ["Date", "Platform", "Level", "Campaign_Name", "AdGroup_Name", "Ad_Name", "Spend", "Impressions",
         "Reach", "Clicks", "Landing_Page_Views", "Add_To_Cart", "Initiate_Checkout", "Conversions",
         "Conversion_Value", "Result_Type", "Results"]
+DEMO_HEAD = ["Date", "Age", "Gender", "Spend", "Impressions", "Reach", "Clicks", "Landing_Page_Views",
+             "Add_To_Cart", "Initiate_Checkout", "Conversions", "Conversion_Value"]
 LEVEL_NAME = {"account": "Account", "campaign": "Campaign", "adset": "AdGroup", "ad": "Ad"}
 # 欄位 → 連接器欄位
 SRC = {"Spend": "amount_spent", "Impressions": "impressions", "Reach": "reach", "Clicks": "link_click",
@@ -104,6 +109,24 @@ def to_row(level, e):
     return row
 
 
+def to_demo(e):
+    """年齡性別：工具回傳的物件，或精簡陣列 [date, age, gender, 花費, 曝光, 觸及, 點擊, 到達頁面, 加購, 結帳, 購買, 購買價值]"""
+    if isinstance(e, list):
+        return dict(zip(DEMO_HEAD, [e[0], str(e[1]), str(e[2]).lower()] + [num(v) for v in e[3:12]]))
+    row = {"Date": e["date_start"], "Age": str(e.get("age") or "Unknown"), "Gender": str(e.get("gender") or "unknown").lower()}
+    for k, s in SRC.items():
+        row[k] = num(e.get(s))
+    return row
+
+
+def read_rows(path, head):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8", newline="") as f:
+        r = csv.DictReader(f)
+        return list(r) if r.fieldnames == head else []
+
+
 def read_csv():
     if not os.path.exists(DATA):
         return []
@@ -130,10 +153,15 @@ def main():
         datetime.strptime(d, "%Y-%m-%d")
 
     rows = {k: [] for k in LEVEL_NAME}
+    demo, has_demo = [], False
     for spec in a.inputs:
         lv, _, path = spec.partition("=")
+        if lv == "demo" and path:
+            has_demo = True
+            demo += [to_demo(e) for e in load(path)]
+            continue
         if lv not in LEVEL_NAME or not path:
-            fail(f"--in 格式錯誤：{spec}（應為 account|campaign|adset|ad=檔案）")
+            fail(f"--in 格式錯誤：{spec}（應為 account|campaign|adset|ad|demo=檔案）")
         rows[lv] += [to_row(lv, e) for e in load(path)]
     missing = [k for k in LEVEL_NAME if not rows[k]]
     if missing:
@@ -154,6 +182,14 @@ def main():
         extra = sorted({r["Date"] for r in rows[lv]} - set(acct))
         if extra:
             bad.append(f"{lv} 有帳戶層級沒有的日期：{', '.join(extra)}")
+    demo = [r for r in demo if a.since <= r["Date"] <= a.until and any(r[k] for k in SRC)]
+    if has_demo:
+        for d in sorted(acct):
+            ref = acct[d]
+            for k, (abs_tol, rel_tol) in CHECK.items():
+                s = sum(r[k] for r in demo if r["Date"] == d)
+                if abs(s - ref[k]) > max(abs_tol, abs(ref[k]) * rel_tol):
+                    bad.append(f"{d} 年齡性別 {k}：加總 {s} ≠ 帳戶 {ref[k]}")
     if bad:
         fail("核對不符，未寫入：\n  " + "\n  ".join(bad))
 
@@ -165,14 +201,21 @@ def main():
         w = csv.DictWriter(f, fieldnames=HEAD, lineterminator="\n")
         w.writeheader()
         w.writerows(allrows)
+    if has_demo:
+        dold = [r for r in read_rows(DEMO, DEMO_HEAD) if not (a.since <= r["Date"] <= a.until)]
+        drows = sorted(dold + demo, key=lambda r: (r["Date"], r["Age"], r["Gender"]))
+        with open(DEMO, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=DEMO_HEAD, lineterminator="\n")
+            w.writeheader()
+            w.writerows(drows)
     t = {k: sum(r[k] for r in rows["account"]) for k in ("Spend", "Conversions", "Add_To_Cart")}
     print(f"✔ 已更新 {a.since}～{a.until}：花費 {t['Spend']:,.0f}、購買 {t['Conversions']}、加購 {t['Add_To_Cart']}；"
-          + "、".join(f"{LEVEL_NAME[k]} {len(v)} 列" for k, v in rows.items()) + f"；data.csv 共 {len(allrows)} 列")
+          + "、".join(f"{LEVEL_NAME[k]} {len(v)} 列" for k, v in rows.items()) + (f"、年齡性別 {len(demo)} 列" if has_demo else "") + f"；data.csv 共 {len(allrows)} 列")
 
     if a.push:
         def git(*args):
             return subprocess.run(["git", "-C", HERE, *args], capture_output=True, text=True, encoding="utf-8")
-        git("add", "data.csv")
+        git("add", "data.csv", *(["demo.csv"] if has_demo else []))
         if git("diff", "--cached", "--quiet").returncode == 0:
             print("✔ 數據沒有變動，不需推送")
             return

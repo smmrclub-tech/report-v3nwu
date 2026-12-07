@@ -132,6 +132,11 @@
   .hidden { display: none !important; }
   footer { padding: 24px 0 40px; font-size: 12px; color: var(--muted); text-align: center; }
 
+  .demo-head { justify-content: space-between; align-items: flex-start; }
+  .demo-chart { position: relative; height: 280px; margin-top: 14px; }
+  .demo-table { margin-top: 16px; }
+  .demo-table table.data th:first-child, .demo-table table.data td:first-child { min-width: 120px; }
+
   @media (max-width: 960px) {
     .two { grid-template-columns: minmax(0, 1fr); }
     .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -229,6 +234,23 @@
       <div class="funnel" id="funnel"></div>
     </section>
   </div>
+
+  <section class="card pad hidden" id="demoCard">
+    <div class="row demo-head">
+      <div><h2>年齡與性別</h2><p class="sub">依所選日期計算，帳戶整體（不受上方層級分頁影響）</p></div>
+      <div class="row">
+        <div class="seg" id="demoBySeg" role="group" aria-label="分組方式">
+          <button type="button" data-by="age">依年齡</button>
+          <button type="button" data-by="gender">依性別</button>
+          <button type="button" data-by="both">年齡 × 性別</button>
+        </div>
+        <div class="seg" id="demoMetricSeg" role="group" aria-label="圖表指標"></div>
+      </div>
+    </div>
+    <div class="row muted" id="demoLegend" style="font-size:12px;gap:14px;margin-top:12px"></div>
+    <div class="demo-chart"><canvas id="demoChart" role="img" aria-label="年齡與性別分布圖"></canvas></div>
+    <div class="table-wrap demo-table"><table class="data" id="demoTable"></table></div>
+  </section>
 
   <section class="card">
     <div class="row pad" style="justify-content:space-between;padding-bottom:12px">
@@ -405,6 +427,43 @@ const breakEvenRoas = () => CONFIG.grossMargin ? 1 / CONFIG.grossMargin : null;
    狀態與資料
    ========================================================================= */
 let DATA = [], IS_DEMO = false, PLATFORMS = [], MAX_DATE = null;
+/* 年齡與性別（demo.csv）：帳戶層級 age × gender 每日數據 */
+let DEMO_ROWS = [];
+const demoState = { by: 'age', metric: 'spend' };
+const GENDERS = [{ id: 'female', label: '女性', v: '--other' }, { id: 'male', label: '男性', v: '--meta' }, { id: 'unknown', label: '未知', v: '--muted' }];
+const genderOf = id => GENDERS.find(g => g.id === id) || { id, label: id, v: '--muted' };
+const ageLabel = a => a === 'Unknown' ? '未知' : a;
+const DEMO_CHART_METRICS = [
+  { key: 'spend', label: '花費', fmt: v => fmtMoney(v) },
+  { key: 'imp', label: '曝光', fmt: fmtInt },
+  { key: 'clk', label: '點擊', fmt: fmtInt },
+  { key: 'atc', label: '購物車數', fmt: fmtInt },
+  { key: 'conv', label: '購買數', fmt: fmtConv },
+];
+const DEMO_COLS = [
+  { key: 'spend', label: '花費', fmt: v => fmtMoney(v) },
+  { key: 'share', label: '花費佔比', fmt: fmtPct },
+  { key: 'imp', label: '曝光', fmt: fmtInt },
+  { key: 'cpm', label: 'CPM', fmt: v => fmtMoney(v, 0) },
+  { key: 'clk', label: '點擊', fmt: fmtInt },
+  { key: 'ctr', label: 'CTR', fmt: fmtPct },
+  { key: 'cpc', label: 'CPC', fmt: v => fmtMoney(v, 2) },
+  { key: 'atc', label: '購物車數', fmt: fmtInt },
+  { key: 'cpatc', label: '購物車成本', fmt: v => fmtMoney(v, 0) },
+  { key: 'conv', label: '購買數', fmt: fmtConv },
+  { key: 'val', label: '轉換價值', fmt: v => fmtMoney(v) },
+  { key: 'roas', label: 'ROAS', fmt: fmtRoas },
+];
+async function loadDemo() {
+  try {
+    const rows = await parseCsvUrl('demo.csv');
+    return rows.map(r => ({
+      date: normDate(r.Date), age: String(r.Age || '').trim() || 'Unknown', gender: String(r.Gender || '').trim().toLowerCase() || 'unknown',
+      spend: num(r.Spend), imp: num(r.Impressions), reach: num(r.Reach), clk: num(r.Clicks), lpv: num(r.Landing_Page_Views),
+      atc: num(r.Add_To_Cart), ic: num(r.Initiate_Checkout), conv: num(r.Conversions), val: num(r.Conversion_Value), res: 0,
+    })).filter(r => r.date);
+  } catch (err) { console.warn('年齡性別資料未載入', err); return []; }
+}
 const state = { range: CONFIG.defaultRange, customFrom: null, customTo: null, platform: 'all', level: CONFIG.defaultLevel, sort: null, search: '', limit: CONFIG.pageSize };
 const charts = {};
 
@@ -571,6 +630,64 @@ function render() {
   renderFunnel(tCur);
   renderInsights(from, to, p, tCur, tPrev);
   renderTable(cur);
+  renderDemo(from, to);
+}
+
+function renderDemo(from, to) {
+  const card = document.getElementById('demoCard');
+  if (!DEMO_ROWS.length) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  chartBase();
+  document.querySelectorAll('#demoBySeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.by === demoState.by));
+  document.getElementById('demoMetricSeg').innerHTML = DEMO_CHART_METRICS.map(m =>
+    `<button type="button" data-metric="${m.key}" aria-pressed="${m.key === demoState.metric}">${m.label}</button>`).join('');
+  const rows = DEMO_ROWS.filter(r => inRange(r, from, to));
+  const ages = [...new Set(DEMO_ROWS.map(r => r.age))].sort((a, b) => (a === 'Unknown') - (b === 'Unknown') || a.localeCompare(b));
+  const genders = GENDERS.filter(g => DEMO_ROWS.some(r => r.gender === g.id));
+  const M = DEMO_CHART_METRICS.find(m => m.key === demoState.metric);
+  const sum = pred => { const t = emptyTotals(); rows.forEach(r => { if (pred(r)) addTo(t, r); }); return derive(t); };
+
+  // 圖：依性別時 x 軸為性別；其他情況 x 軸為年齡、依性別堆疊
+  const byGender = demoState.by === 'gender';
+  const xs = byGender ? genders.map(g => g.id) : ages;
+  const xLabel = x => byGender ? genderOf(x).label : ageLabel(x);
+  const datasets = genders.map(g => ({
+    label: g.label, data: xs.map(x => sum(r => r.gender === g.id && (byGender ? r.gender === x : r.age === x))[M.key] || 0),
+    backgroundColor: cssVar(g.v), borderRadius: 4, maxBarThickness: 44, stack: 'g',
+  }));
+  document.getElementById('demoLegend').innerHTML = datasets.map(ds =>
+    `<span class="row" style="gap:6px"><span style="width:10px;height:10px;border-radius:2px;background:${ds.backgroundColor}"></span>${esc(ds.label)}</span>`).join('')
+    + `<span>｜圖表指標：${M.label}</span>`;
+  charts.demo?.destroy();
+  charts.demo = new Chart(document.getElementById('demoChart'), {
+    type: 'bar',
+    data: { labels: xs.map(xLabel), datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}：${M.fmt(c.raw)}` } } },
+      scales: {
+        x: { stacked: true, grid: { display: false } },
+        y: { stacked: true, beginAtZero: true, ticks: { callback: v => M.key === 'spend' ? fmtCompactMoney(v) : fmtInt(v) } },
+      },
+    },
+  });
+
+  // 表
+  let groups;
+  if (demoState.by === 'age') groups = ages.map(a => ({ name: ageLabel(a), t: sum(r => r.age === a) }));
+  else if (demoState.by === 'gender') groups = genders.map(g => ({ name: g.label, color: g.v, t: sum(r => r.gender === g.id) }));
+  else groups = ages.flatMap(a => genders.map(g => ({ name: `${ageLabel(a)}｜${g.label}`, color: g.v, t: sum(r => r.age === a && r.gender === g.id) })));
+  groups = groups.filter(g => g.t.spend > 0 || g.t.imp > 0);
+  const tot = sum(() => true);
+  const withExtra = t => { t.share = tot.spend ? t.spend / tot.spend : null; t.cpatc = t.atc ? t.spend / t.atc : null; return t; };
+  groups.forEach(g => withExtra(g.t)); withExtra(tot);
+  const first = { age: '年齡', gender: '性別', both: '年齡｜性別' }[demoState.by];
+  const name = g => g.color ? `<span class="pf" style="--pf:var(${g.color})">${esc(g.name)}</span>` : esc(g.name);
+  document.getElementById('demoTable').innerHTML =
+    `<thead><tr><th class="dim">${first}</th>${DEMO_COLS.map(c => `<th>${c.label}</th>`).join('')}</tr></thead>`
+    + `<tbody>${groups.length ? groups.map(g => `<tr><td class="dim" style="font-weight:600">${name(g)}</td>${DEMO_COLS.map(c => `<td class="${c.key === 'roas' ? roasClass(g.t.roas) : ''}">${c.fmt(g.t[c.key])}</td>`).join('')}</tr>`).join('')
+      : `<tr><td class="dim" colspan="${DEMO_COLS.length + 1}" style="position:static;text-align:center;padding:32px">此區間沒有年齡性別資料</td></tr>`}</tbody>`
+    + (groups.length ? `<tfoot><tr><td class="dim">總計</td>${DEMO_COLS.map(c => `<td>${c.fmt(tot[c.key])}</td>`).join('')}</tr></tfoot>` : '');
 }
 
 function renderLevelTabs(from, to) {
@@ -882,6 +999,7 @@ async function boot() {
   const btn = document.getElementById('refreshBtn'); btn.disabled = true; btn.textContent = '載入中…';
   try {
     DATA = await loadData();
+    DEMO_ROWS = IS_DEMO ? [] : await loadDemo();
     const dates = DATA.map(r => r.date).sort();
     MAX_DATE = dates[dates.length - 1] || null;
     const order = ['Meta Ads', 'Google Ads'];
@@ -950,6 +1068,14 @@ document.getElementById('copyBtn').addEventListener('click', async e => {
   try { await navigator.clipboard.writeText(lines.join('\n')); e.target.textContent = '已複製'; }
   catch { e.target.textContent = '無法複製'; }
   setTimeout(() => { e.target.textContent = '複製表格'; }, 1500);
+});
+document.getElementById('demoBySeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-by]'); if (!b) return;
+  demoState.by = b.dataset.by; const { from, to } = getRange(); renderDemo(from, to);
+});
+document.getElementById('demoMetricSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-metric]'); if (!b) return;
+  demoState.metric = b.dataset.metric; const { from, to } = getRange(); renderDemo(from, to);
 });
 document.getElementById('refreshBtn').addEventListener('click', boot);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (DATA.length) render(); });
