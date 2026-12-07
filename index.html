@@ -115,6 +115,22 @@
   .ins span { font-size: 13px; color: var(--muted); }
   .notes { margin-top: 12px; padding: 12px 14px; border-left: 3px solid var(--ink); background: var(--soft); border-radius: 0 12px 12px 0; font-size: 13px; white-space: pre-line; }
 
+  .wk-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  .wk-kpi { background: var(--soft); border-radius: 12px; padding: 10px 14px; }
+  .wk-kpi small { display: block; font-size: 12px; color: var(--muted); }
+  .wk-kpi b { font-size: 20px; }
+  .wk-kpi em { font-style: normal; font-size: 12px; color: var(--muted); margin-left: 4px; }
+  .wk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .wk-box { background: var(--soft); border-radius: 12px; padding: 12px 16px; }
+  .wk-box.full { grid-column: 1 / -1; }
+  .wk-box.todo { border-left: 3px solid var(--ink); border-radius: 0 12px 12px 0; }
+  .wk-box h3 { margin: 0 0 6px; font-size: 14px; }
+  .wk-box h4 { margin: 10px 0 2px; font-size: 13px; color: var(--muted); }
+  .wk-box ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.65; }
+  .wk-box li + li { margin-top: 3px; }
+  .wk-todo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 20px; }
+  @media (max-width: 960px) { .wk-grid, .wk-todo { grid-template-columns: 1fr; } .wk-kpis { grid-template-columns: repeat(2, 1fr); } }
+
   .table-wrap { overflow: auto; max-height: 640px; }
   table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
   table.data th, table.data td { padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
@@ -224,9 +240,81 @@
   <div class="grid two">
     <section class="card pad">
       <h2>重點洞察</h2>
-      <p class="sub">依規則自動判讀所選區間；與上一期同長度區間比較</p>
-      <div class="insights" id="insights"></div>
-      <div class="notes hidden" id="analystNotes"></div>
+      <p class="sub">近 7 天（11/30–12/06）｜花費 $10,661、曝光 399,045、點擊 5,175、到達頁面 4,520。加車率、開始結帳率、購買率皆以「到達頁面」為分母。此段為固定文字，不隨上方日期切換。</p>
+      <div class="wk-kpis">
+        <div class="wk-kpi"><small>點閱率（點擊 ÷ 曝光）</small><b>1.30%</b></div>
+        <div class="wk-kpi"><small>加車率（加車 ÷ 到達頁面）</small><b>1.19%</b><em>54 次</em></div>
+        <div class="wk-kpi"><small>開始結帳率（結帳 ÷ 到達頁面）</small><b>0.91%</b><em>41 次</em></div>
+        <div class="wk-kpi"><small>購買率（購買 ÷ 到達頁面）</small><b>0.02%</b><em>1 筆</em></div>
+      </div>
+      <div class="wk-grid">
+        <div class="wk-box full">
+          <h3>銷售路徑</h3>
+          <ul>
+            <li>到達頁面 4,520 → 加入購物車 54（1.19%）→ 開始結帳 41（佔加車 76%）→ 購買 1（佔結帳 2.4%）。</li>
+            <li>主要流失在兩處：<b>看了商品沒加車</b>，以及<b>開始結帳後沒完成購買</b>。加車到結帳的銜接正常（76%）。</li>
+            <li>購買只有 1 筆，樣本太小，本期以「開始結帳率」作為購買意願的參考指標。</li>
+            <li>12/04 起加車明顯變多：12/04–12/06 共 44 次，佔 7 天的 81%，與 C4 素材在購車活動放量的時間一致。</li>
+          </ul>
+        </div>
+        <div class="wk-box">
+          <h3>素材面（同名素材跨群組合併）</h3>
+          <ul>
+            <li><b>C4 下班去球場_倫敦綠</b>是本期主力：花費 $3,397（佔 32%），點閱率 2.20%、加車率 6.69%、開始結帳率 5.79%，貢獻 37 次加車（佔 69%）。加車成本 $92，約是帳戶平均（$197）的一半。</li>
+            <li>C3 細節收納_倫敦綠、C2 可提可背收納_紐約黃 合計花費約 $4,900，點閱率 1.2–1.5%，但加車率都不到 1%（0.41%、0.60%）。唯一一筆購買來自 C2。</li>
+            <li>C1 情境照_紐約黃 點閱率 0.70%、沒有加車，是本期最弱的素材。</li>
+            <li>以顏色看，倫敦綠素材的點閱率（1.57% vs 1.06%）和加車率（1.79% vs 0.45%）都高於紐約黃。</li>
+          </ul>
+        </div>
+        <div class="wk-box">
+          <h3>群組面</h3>
+          <ul>
+            <li><b>購車｜粉絲_新客</b>、<b>購車｜相似_新客</b>是加車主力：加車率 5.80%、4.92%，加車成本約 $100，合計 42 次加車（佔 78%）。</li>
+            <li>購車｜網球_新客 點閱率 3.14%，但 7 天花費 $850 沒有加車：興趣受眾會點，卻沒有購買意圖。</li>
+            <li>瀏覽活動（網球／粉絲）CPM 約 $10，流量便宜，但加車率只有 0.16%，帶來的多是瀏覽型流量，較適合累積再行銷名單。</li>
+            <li>舊客再行銷中，購買｜網站_舊客 加車率 4.17% 最好；結帳｜網站_舊客 花費 $492 沒有加車（結帳_舊客活動已暫停）。</li>
+          </ul>
+        </div>
+        <div class="wk-box full">
+          <h3>年齡 &amp; 性別</h3>
+          <ul>
+            <li><b>25–34 歲</b>花費最多（$4,395，佔 41%），加車 35 次（佔 65%），加車率 1.89%、開始結帳率 1.51%，是轉換效率最好的年齡層；男女加車率接近（1.97% vs 1.87%）。</li>
+            <li>35–44 歲點閱率 1.74%、加車率 0.83%，唯一一筆購買在這個年齡層。</li>
+            <li><b>45–54 歲</b>點閱率最高（2.17%），但加車率只有 0.18%、沒有人開始結帳。其中女性花費 $1,070、點閱率 2.53%、沒有加車：點得多，但不買。</li>
+            <li>女性花費佔 60%（$6,395），但男性的加車率（1.33% vs 1.05%）與開始結帳率（1.11% vs 0.71%）都較高，加車成本 $172，低於女性的 $228。</li>
+          </ul>
+        </div>
+        <div class="wk-box full todo">
+          <h3>優化建議</h3>
+          <div class="wk-todo">
+            <div>
+              <h4>素材</h4>
+              <ul>
+                <li>以 C4「下班去球場」的情境為主軸延伸新素材，例如同場景換角度、背包開箱或收納實拍短影音。</li>
+                <li>補一支紐約黃的「下班去球場」版本，確認帶動加車的是顏色還是情境。</li>
+                <li>C1 情境照_紐約黃建議下架。C2、C3 改寫首圖或文案，把收納細節放進實際使用情境，不只講功能。</li>
+              </ul>
+            </div>
+            <div>
+              <h4>年齡性別受眾</h4>
+              <ul>
+                <li>25–34 歲維持主力。</li>
+                <li>45–54 歲（尤其女性）點閱高、不加車，建議排除，或另開群組用不同訴求（例如送禮）測試，避免點擊被消耗。</li>
+                <li>男性加車與結帳效率較好，新素材可加入男性使用情境一起測試。</li>
+                <li>購車｜網球_新客的興趣組合 7 天沒有加車，建議更換興趣組合或改用相似受眾。</li>
+              </ul>
+            </div>
+            <div>
+              <h4>追蹤與網站結帳</h4>
+              <ul>
+                <li>開始結帳 41 次只有 1 筆購買（2.4%），落差異常大。建議先比對同期網站後台訂單數，確認購買事件有沒有漏記，例如付款完成頁沒有觸發像素，或第三方金流跳轉後沒有回到網站。</li>
+                <li>若後台訂單也很少，再檢查結帳流程：運費與付款方式的揭露時機、是否強制註冊、手機版結帳步驟數。</li>
+                <li>補上「新增付款資訊」事件，才看得出客人是在填資料還是付款階段離開。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
     <section class="card pad" id="funnelCard">
       <h2>購買漏斗</h2>
@@ -287,7 +375,7 @@ const CONFIG = {
   grossMargin: null,         // 毛利率，用來算損益兩平 ROAS = 1 / 毛利率；null 表示不顯示
   roasSuffix: "",            // 台灣慣例 ROAS 不加 x；需要時填 'x'
   minSpendShareForInsight: 0.05, // 活動花費佔比低於此值不進入洞察
-  analystNotes: "帳戶 11/30 開始投放，到 12/05 共 6 天，花費 $8,816。購買只有 1 筆（$2,080，ROAS 0.24），現在還沒有足夠資料判斷 ROAS。\n4 個活動的優化目標都不一樣，各自用「每次成果成本」看：瀏覽_新客每次瀏覽內容 $1.1、購車_新客每次加入購物車 $134、結帳_舊客 1 次開始結帳花 $829（已暫停）、購買_舊客 12/03 才開始，還沒有購買。\n開始結帳 31 次，但購買只有 1 筆。請先拿後台訂單核對，確認購買事件有正常回傳。\n12/03 傍晚有多支廣告換了素材。之後購車_新客的曝光從每天約 7,000 降到 264（12/05），CPM 從約 $75 升到 $1,458，同時加入購物車從每天 1 次增加到 11–13 次，要再觀察 3–5 天才能確定是不是素材帶來的效果。",          // 分析師觀點（多行文字），會顯示在洞察區下方
+  analystNotes: "",          // 已停用：重點洞察改為寫在 HTML 的固定近 7 天文字
   pageSize: 100,
   updateNote: "Meta 平台歸因，資料每日 09:00 與 18:00 自動更新",            // 例：'資料每日 09:00 與 18:00 自動更新'
 };
@@ -909,13 +997,8 @@ function buildInsights(from, to, p, t, tp) {
   if (!out.length) out.push({ tone: 'info', title: '此區間沒有明顯異常', body: '主要指標與上期相近，可維持目前配置。' });
   return out;
 }
-function renderInsights(from, to, p, t, tp) {
-  document.getElementById('insights').innerHTML = buildInsights(from, to, p, t, tp)
-    .map(i => `<div class="ins ${i.tone}"><div class="dot"></div><div><b>${esc(i.title)}</b><span>${esc(i.body)}</span></div></div>`).join('');
-  const n = document.getElementById('analystNotes');
-  n.classList.toggle('hidden', !CONFIG.analystNotes.trim());
-  n.textContent = CONFIG.analystNotes.trim();
-}
+// 重點洞察改為固定的近 7 天文字（寫在 HTML），不再依規則自動產生
+function renderInsights() {}
 
 const defaultSort = level => level === 'Account' ? { key: 'date', dir: 'desc' } : { key: 'spend', dir: 'desc' };
 function sortRows(rows) {
