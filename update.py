@@ -148,6 +148,7 @@ def main():
     ap.add_argument("--until", required=True)
     ap.add_argument("--in", dest="inputs", action="append", default=[], metavar="LEVEL=PATH")
     ap.add_argument("--push", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="只核對並和現有資料比對，不寫檔")
     a = ap.parse_args()
     for d in (a.since, a.until):
         datetime.strptime(d, "%Y-%m-%d")
@@ -194,6 +195,37 @@ def main():
         fail("核對不符，未寫入：\n  " + "\n  ".join(bad))
 
     new = [r for lv in LEVEL_NAME for r in rows[lv]]
+    if a.dry_run:
+        # 只核對：和現有 data.csv / demo.csv 同區間的數字逐列比對，不寫檔
+        key = lambda r: (r["Level"], r["Date"], r["Campaign_Name"], r["AdGroup_Name"], r["Ad_Name"])
+        cur = {key(r): r for r in read_csv() if a.since <= r["Date"] <= a.until}
+        diffs = []
+        for r in new:
+            o = cur.pop(key(r), None)
+            if o is None:
+                diffs.append(f"新增 {key(r)}")
+                continue
+            for k in SRC:
+                if abs(float(o[k] or 0) - float(r[k])) > 0.01:
+                    diffs.append(f"{key(r)} {k}：現有 {o[k]} → API {r[k]}")
+            if (o["Result_Type"], str(o["Results"])) != (r["Result_Type"], str(r["Results"])):
+                diffs.append(f"{key(r)} 成果：現有 {o['Result_Type']} {o['Results']} → API {r['Result_Type']} {r['Results']}")
+        diffs += [f"API 沒有 {k}" for k in cur if any(float(cur[k][f] or 0) for f in SRC)]
+        dkey = lambda r: (r["Date"], r["Age"], r["Gender"])
+        dcur = {dkey(r): r for r in read_rows(DEMO, DEMO_HEAD) if a.since <= r["Date"] <= a.until}
+        for r in demo:
+            o = dcur.pop(dkey(r), None)
+            if o is None:
+                diffs.append(f"年齡性別 新增 {dkey(r)}")
+                continue
+            for k in SRC:
+                if abs(float(o[k] or 0) - float(r[k])) > 0.01:
+                    diffs.append(f"年齡性別 {dkey(r)} {k}：現有 {o[k]} → API {r[k]}")
+        diffs += [f"年齡性別 API 沒有 {k}" for k in dcur if any(float(dcur[k][f] or 0) for f in SRC)]
+        print(f"✔ 核對通過（dry-run，未寫檔）：{len(new)} 列、年齡性別 {len(demo)} 列；與現有資料差異 {len(diffs)} 處")
+        for x in diffs[:80]:
+            print("  " + x)
+        return
     old = [r for r in read_csv() if not (a.since <= r["Date"] <= a.until)]
     order = {v: i for i, v in enumerate(LEVEL_NAME.values())}
     allrows = sorted(old + new, key=lambda r: (order[r["Level"]], r["Date"], r["Campaign_Name"], r["AdGroup_Name"], r["Ad_Name"]))
