@@ -2,9 +2,10 @@ name: 更新 Meta 廣告數據
 
 on:
   schedule:
-    # GitHub 用 UTC 時間：01:00 UTC = 台北 09:00，10:00 UTC = 台北 18:00
-    # GitHub 排程可能延遲幾分鐘到半小時，是正常的
-    - cron: "0 1 * * *"
+    # GitHub 用 UTC 時間：18:17 UTC = 台北 02:17，21:17 UTC = 台北 05:17（備援），10:00 UTC = 台北 18:00
+    # GitHub 排程實測會晚 6 到 7 小時，所以早上的更新提前到凌晨排，讓 09:00 前能跑完
+    - cron: "17 18 * * *"
+    - cron: "17 21 * * *"
     - cron: "0 10 * * *"
   workflow_dispatch: {}   # 在 Actions 頁面可以手動按「Run workflow」
 
