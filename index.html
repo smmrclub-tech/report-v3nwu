@@ -866,7 +866,7 @@ function renderFunnel(t) {
     const width = s.key === 'imp' ? 100 : Math.max(1.5, Math.min(100, v / top * 100));
     return `<div class="f-row"><div><b>${s.label}</b></div>
       <div class="f-bar"><span style="width:${width}%;${s.key === 'imp' ? 'opacity:.35' : ''}"></span></div>
-      <div class="f-rate"><b>${fmtInt(v)}</b><br>${rate !== null ? '前一步 ' + fmtPct(rate) : '&nbsp;'}</div></div>`;
+      <div class="f-rate"><b>${fmtInt(v)}</b><br>${rate !== null ? '佔上一階段 ' + fmtPct(rate) : '&nbsp;'}</div></div>`;
   }).join('');
 }
 
